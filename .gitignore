@@ -1,0 +1,13 @@
+node_modules/
+dist/
+out/
+release/
+*.log
+.DS_Store
+Thumbs.db
+tests/output/
+tests/fixtures/*.wav
+tests/fixtures/*.mp3
+tests/fixtures/*.png
+tests/fixtures/*.mp4
+.cache/

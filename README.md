@@ -1,3 +1,97 @@
-# New repo
+# Visualizador Musical
 
-This repo was created by a Cursor cloud agent.
+Aplicativo desktop em Electron para criar vídeos de música no estilo **NCS / Trap Nation**. O preview em tempo real usa a Web Audio API e um motor de canvas; a exportação analisa o áudio quadro a quadro e envia os frames ao FFmpeg embutido (`ffmpeg-static`), sem instalação manual no Windows ou no Linux.
+
+## Recursos
+
+- Upload de áudio `.mp3`, `.wav`, `.ogg`, `.flac` e `.m4a`
+- Preview ao vivo com `AnalyserNode` e exportação offline determinística (FFT por quadro)
+- Fundo com imagem, GIF ou vídeo em loop, ou degradê personalizado
+- Controles de enquadramento, desfoque, brilho, saturação, vinheta, zoom e tremor no beat
+- Camada de partículas reativas
+- Elemento central com máscaras: Círculo, Quadrado Arredondado, Hexágono, Losango, Estrela e Livre
+- Estilos de espectro: Barras Circulares, Onda Circular, Barras Espelhadas, Pontos, Barras Lineares e Anel Duplo
+- Texto opcional com título, artista e pulso no beat
+- Predefinições: Trap Nation Clássico, NCS Neon, Lo-Fi Suave, Synthwave Retrô, Shorts Vibrante e Anel Duplo Pulse
+- Salvar e abrir projetos em JSON
+- Exportação MP4 para YouTube (16:9), Shorts/Reels (9:16) e quadrado (1:1), em 30 ou 60 FPS
+
+## Requisitos
+
+- Node.js 18 ou superior
+- Windows 10/11 ou Linux com ambiente gráfico
+
+O FFmpeg já vem com a dependência `ffmpeg-static`. Não é necessário instalar o FFmpeg no sistema para usar o aplicativo.
+
+## Instalação
+
+```bash
+npm install
+npm start
+```
+
+Na primeira execução, se quiser a faixa e a arte de demonstração:
+
+```bash
+npm run fixtures
+npm start
+```
+
+## Como usar
+
+1. Clique em **Carregar áudio** ou em **Usar faixa de demonstração**.
+2. Escolha a proporção do preview: **16:9**, **9:16** ou **1:1**.
+3. Ajuste fundo, partículas, elemento central, espectro e texto nos painéis laterais. Os painéis podem ser recolhidos.
+4. Use a barra inferior para reproduzir, pausar, buscar na linha do tempo e controlar o volume.
+5. Troque o visual com as predefinições ou salve o projeto em JSON.
+6. Clique em **Exportar vídeo**, escolha resolução, FPS, qualidade e o intervalo (faixa inteira ou clipe de prévia).
+
+A exportação renderiza cada quadro com análise FFT determinística, canaliza os pixels para o FFmpeg (`libx264`, `yuv420p`, `aac`, `-movflags +faststart`) e gera um `.mp4` pronto para upload. O botão **Cancelar** encerra o FFmpeg com segurança.
+
+## Atalhos
+
+- `Espaço`: reproduzir / pausar
+
+## Testes
+
+```bash
+npm test
+npm run test:e2e
+```
+
+`npm test` cobre o motor de FFT/espectro, a matemática das formas e predefinições, e o pipeline de exportação FFmpeg.
+
+`npm run test:e2e` abre o Electron, exporta clipes 16:9 e 9:16 e confere codec, resolução e duração com `ffprobe`.
+
+## Build para Windows
+
+```bash
+npm run build:win
+```
+
+O `electron-builder` gera instalador NSIS (`.exe`) e versão portátil em `dist/`. O binário do FFmpeg é extraído de `app.asar` automaticamente.
+
+Build Linux (AppImage):
+
+```bash
+npm run build:linux
+```
+
+## Arquitetura
+
+- `electron/main.cjs`: janela, diálogos e IPC
+- `electron/preload.cjs`: ponte segura com `contextIsolation: true`
+- `electron/ffmpeg-service.cjs`: decodificação de áudio/GIF e sessão de exportação
+- `src/js/engine/`: FFT, analisador, formas, partículas, predefinições e renderizador
+- `src/js/export/exporter.js`: linha do tempo offline e envio de quadros
+- `src/js/app.js`: interface do estúdio
+
+## Formatos de exportação
+
+| Destino | Resolução |
+| --- | --- |
+| YouTube Horizontal | 1920×1080 e 1280×720 |
+| YouTube Shorts / Reels | 1080×1920 e 720×1280 |
+| Quadrado | 1080×1080 |
+
+Qualidade: **Alta**, **Média** ou **Rápida**.

@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self';"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Visualizador Musical</title>
+    <link rel="stylesheet" href="./css/studio.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div class="brand">
+          <div class="logo-mark"></div>
+          <div>
+            <strong>Visualizador Musical</strong>
+            <span>Estúdio NCS / Trap Nation</span>
+          </div>
+        </div>
+        <div class="top-actions">
+          <label class="preset-wrap">
+            Predefinição
+            <select id="presetSelect"></select>
+          </label>
+          <button id="btnSaveProject" class="ghost">Salvar projeto</button>
+          <button id="btnLoadProject" class="ghost">Abrir projeto</button>
+          <button id="btnExport" class="primary">Exportar vídeo</button>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <aside id="leftPanel" class="panel">
+          <div class="panel-head">
+            <h2>Cena</h2>
+            <button class="icon-btn" data-collapse="left" title="Recolher painel">⟨</button>
+          </div>
+
+          <section>
+            <h3>Áudio</h3>
+            <button id="btnOpenAudio" class="block">Carregar áudio</button>
+            <button id="btnDemoAudio" class="block ghost">Usar faixa de demonstração</button>
+            <p id="audioName" class="hint">Nenhuma faixa carregada. O preview usa animação ociosa.</p>
+            <p class="hint">Formatos: MP3, WAV, OGG, FLAC, M4A</p>
+          </section>
+
+          <section>
+            <h3>Proporção do preview</h3>
+            <div class="seg" id="aspectSeg">
+              <button data-aspect="16:9" class="active">16:9</button>
+              <button data-aspect="9:16">9:16</button>
+              <button data-aspect="1:1">1:1</button>
+            </div>
+          </section>
+
+          <section>
+            <h3>Fundo</h3>
+            <button id="btnOpenBackground" class="block">Carregar imagem, GIF ou vídeo</button>
+            <button id="btnClearBackground" class="block ghost">Usar degradê</button>
+            <p id="backgroundName" class="hint">Sem mídia: degradê personalizado.</p>
+            <label>Enquadramento
+              <select data-bind="background.fit">
+                <option value="cover">Cobrir</option>
+                <option value="contain">Conter</option>
+              </select>
+            </label>
+            <label>Desfoque <input type="range" min="0" max="24" step="0.5" data-bind="background.blur" /><span data-val="background.blur"></span></label>
+            <label>Brilho <input type="range" min="0.2" max="1.4" step="0.01" data-bind="background.brightness" /><span data-val="background.brightness"></span></label>
+            <label>Saturação <input type="range" min="0" max="2" step="0.01" data-bind="background.saturation" /><span data-val="background.saturation"></span></label>
+            <label>Vinheta <input type="range" min="0" max="1" step="0.01" data-bind="background.vignette" /><span data-val="background.vignette"></span></label>
+            <label>Zoom no beat <input type="range" min="0" max="0.3" step="0.005" data-bind="background.beatZoom" /><span data-val="background.beatZoom"></span></label>
+            <label>Tremor no beat <input type="range" min="0" max="1.5" step="0.01" data-bind="background.beatShake" /><span data-val="background.beatShake"></span></label>
+            <div class="row">
+              <label>Cor A <input type="color" data-bind="background.colorA" /></label>
+              <label>Cor B <input type="color" data-bind="background.colorB" /></label>
+            </div>
+          </section>
+
+          <section>
+            <h3>Partículas</h3>
+            <label class="check"><input type="checkbox" data-bind="particles.enabled" /> Ativar partículas flutuantes</label>
+            <label>Quantidade <input type="range" min="0" max="180" step="1" data-bind="particles.count" /><span data-val="particles.count"></span></label>
+            <label>Velocidade <input type="range" min="0.1" max="3" step="0.05" data-bind="particles.speed" /><span data-val="particles.speed"></span></label>
+            <label>Tamanho <input type="range" min="0.5" max="8" step="0.1" data-bind="particles.size" /><span data-val="particles.size"></span></label>
+            <label>Brilho <input type="range" min="0" max="2.5" step="0.05" data-bind="particles.glow" /><span data-val="particles.glow"></span></label>
+            <label>Impulso no beat <input type="range" min="0" max="3" step="0.05" data-bind="particles.beatBoost" /><span data-val="particles.beatBoost"></span></label>
+            <label>Cor <input type="color" data-bind="particles.color" /></label>
+          </section>
+        </aside>
+
+        <section class="stage">
+          <button class="panel-reopen left" data-reopen="left" hidden>⟩ Cena</button>
+          <div class="stage-frame" id="stageFrame">
+            <canvas id="previewCanvas"></canvas>
+            <div id="dropHint" class="drop-hint">Solte áudio ou mídia aqui</div>
+          </div>
+          <button class="panel-reopen right" data-reopen="right" hidden>Visual ⟨</button>
+        </section>
+
+        <aside id="rightPanel" class="panel">
+          <div class="panel-head">
+            <h2>Visual</h2>
+            <button class="icon-btn" data-collapse="right" title="Recolher painel">⟩</button>
+          </div>
+
+          <section>
+            <h3>Elemento central</h3>
+            <button id="btnOpenCenter" class="block">Carregar arte, GIF ou vídeo</button>
+            <button id="btnResetCenter" class="block ghost">Restaurar arte padrão</button>
+            <p id="centerName" class="hint">Arte padrão ativa.</p>
+            <label>Forma
+              <select data-bind="center.shape">
+                <option value="circle">Círculo</option>
+                <option value="roundedSquare">Quadrado Arredondado</option>
+                <option value="hexagon">Hexágono</option>
+                <option value="diamond">Losango</option>
+                <option value="star">Estrela</option>
+                <option value="free">Livre</option>
+              </select>
+            </label>
+            <label>Enquadramento
+              <select data-bind="center.fit">
+                <option value="cover">Cobrir</option>
+                <option value="contain">Conter</option>
+              </select>
+            </label>
+            <label>Tamanho <input type="range" min="0.08" max="0.42" step="0.005" data-bind="center.size" /><span data-val="center.size"></span></label>
+            <label>Deslocar X <input type="range" min="-0.3" max="0.3" step="0.005" data-bind="center.offsetX" /><span data-val="center.offsetX"></span></label>
+            <label>Deslocar Y <input type="range" min="-0.3" max="0.3" step="0.005" data-bind="center.offsetY" /><span data-val="center.offsetY"></span></label>
+            <label>Espessura da borda <input type="range" min="0" max="24" step="0.5" data-bind="center.borderThickness" /><span data-val="center.borderThickness"></span></label>
+            <div class="row">
+              <label>Cor da borda <input type="color" data-bind="center.borderColor" /></label>
+              <label>Cor do brilho <input type="color" data-bind="center.glowColor" /></label>
+            </div>
+            <label>Raio do brilho <input type="range" min="0" max="80" step="1" data-bind="center.glowRadius" /><span data-val="center.glowRadius"></span></label>
+            <label>Sombra <input type="range" min="0" max="1" step="0.01" data-bind="center.shadow" /><span data-val="center.shadow"></span></label>
+            <label>Rotação contínua <input type="range" min="-40" max="40" step="0.5" data-bind="center.rotationSpeed" /><span data-val="center.rotationSpeed"></span></label>
+            <label>Pulso no beat <input type="range" min="0" max="0.4" step="0.005" data-bind="center.pulseIntensity" /><span data-val="center.pulseIntensity"></span></label>
+            <label>Suavização do pulso <input type="range" min="0" max="0.95" step="0.01" data-bind="center.pulseSmoothing" /><span data-val="center.pulseSmoothing"></span></label>
+          </section>
+
+          <section>
+            <h3>Espectro</h3>
+            <label>Estilo
+              <select data-bind="spectrum.style">
+                <option value="circularBars">Barras Circulares</option>
+                <option value="radialWave">Onda Circular</option>
+                <option value="mirroredBars">Barras Espelhadas</option>
+                <option value="radialDots">Pontos</option>
+                <option value="linearBars">Barras Lineares</option>
+                <option value="dualRing">Anel Duplo</option>
+              </select>
+            </label>
+            <label>Quantidade de barras <input type="range" min="16" max="160" step="1" data-bind="spectrum.barCount" /><span data-val="spectrum.barCount"></span></label>
+            <label>Espessura <input type="range" min="1" max="16" step="0.1" data-bind="spectrum.thickness" /><span data-val="spectrum.thickness"></span></label>
+            <label>Altura mínima <input type="range" min="0" max="40" step="1" data-bind="spectrum.minHeight" /><span data-val="spectrum.minHeight"></span></label>
+            <label>Altura máxima <input type="range" min="20" max="220" step="1" data-bind="spectrum.maxHeight" /><span data-val="spectrum.maxHeight"></span></label>
+            <label>Raio interno <input type="range" min="0.08" max="0.45" step="0.005" data-bind="spectrum.innerRadius" /><span data-val="spectrum.innerRadius"></span></label>
+            <label>Arredondamento <input type="range" min="0" max="1" step="0.01" data-bind="spectrum.rounding" /><span data-val="spectrum.rounding"></span></label>
+            <label>Modo de cor
+              <select data-bind="spectrum.colorMode">
+                <option value="solid">Sólida</option>
+                <option value="gradient">Degradê de 2 cores</option>
+                <option value="rainbow">Arco-íris</option>
+              </select>
+            </label>
+            <div class="row">
+              <label>Cor A <input type="color" data-bind="spectrum.colorA" /></label>
+              <label>Cor B <input type="color" data-bind="spectrum.colorB" /></label>
+            </div>
+            <label>Intensidade do brilho <input type="range" min="0" max="2.5" step="0.05" data-bind="spectrum.glow" /><span data-val="spectrum.glow"></span></label>
+            <label>Rotação <input type="range" min="-40" max="40" step="0.5" data-bind="spectrum.rotationSpeed" /><span data-val="spectrum.rotationSpeed"></span></label>
+            <label>Suavização <input type="range" min="0" max="0.95" step="0.01" data-bind="spectrum.smoothing" /><span data-val="spectrum.smoothing"></span></label>
+            <label>Sensibilidade <input type="range" min="0.4" max="3" step="0.05" data-bind="spectrum.sensitivity" /><span data-val="spectrum.sensitivity"></span></label>
+            <label>Foco de frequência
+              <select data-bind="spectrum.focus">
+                <option value="full">Completo</option>
+                <option value="bass">Graves</option>
+                <option value="mid">Médios</option>
+                <option value="treble">Agudos</option>
+              </select>
+            </label>
+          </section>
+
+          <section>
+            <h3>Texto</h3>
+            <label class="check"><input type="checkbox" data-bind="text.enabled" /> Mostrar título e artista</label>
+            <label>Título <input type="text" data-bind="text.title" maxlength="60" /></label>
+            <label>Artista <input type="text" data-bind="text.artist" maxlength="60" /></label>
+            <label>Tamanho da fonte <input type="range" min="18" max="84" step="1" data-bind="text.fontSize" /><span data-val="text.fontSize"></span></label>
+            <label>Posição vertical <input type="range" min="0.1" max="0.95" step="0.01" data-bind="text.vertical" /><span data-val="text.vertical"></span></label>
+            <label>Cor <input type="color" data-bind="text.color" /></label>
+            <label class="check"><input type="checkbox" data-bind="text.beatPulse" /> Pulso sutil no beat</label>
+          </section>
+        </aside>
+      </main>
+
+      <footer class="transport">
+        <button id="btnPlay" class="play" disabled>▶</button>
+        <span id="timeCurrent">0:00</span>
+        <input id="timeline" type="range" min="0" max="1000" value="0" disabled />
+        <span id="timeTotal">0:00</span>
+        <label class="volume">Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.9" /></label>
+      </footer>
+    </div>
+
+    <div id="exportModal" class="modal" hidden>
+      <div class="modal-card">
+        <div class="modal-head">
+          <h2>Exportar vídeo</h2>
+          <button id="btnCloseExport" class="icon-btn">✕</button>
+        </div>
+        <div class="modal-body">
+          <label>Resolução
+            <select id="exportResolution"></select>
+          </label>
+          <label>Taxa de quadros
+            <select id="exportFps">
+              <option value="30">30 FPS</option>
+              <option value="60">60 FPS</option>
+            </select>
+          </label>
+          <label>Qualidade
+            <select id="exportQuality">
+              <option value="alta">Alta</option>
+              <option value="media">Média</option>
+              <option value="rapida">Rápida</option>
+            </select>
+          </label>
+          <div class="row">
+            <label>Início (s) <input id="exportStart" type="number" min="0" step="0.1" value="0" /></label>
+            <label>Fim (s) <input id="exportEnd" type="number" min="0" step="0.1" value="0" /></label>
+          </div>
+          <p class="hint">Deixe o fim em 0 para exportar a faixa inteira. Use um intervalo curto para um clipe de prévia.</p>
+          <div id="exportProgressWrap" hidden>
+            <div class="progress"><div id="exportProgressBar"></div></div>
+            <p id="exportProgressText">Preparando…</p>
+          </div>
+          <p id="exportError" class="error" hidden></p>
+        </div>
+        <div class="modal-foot">
+          <button id="btnCancelExport" class="ghost" hidden>Cancelar</button>
+          <button id="btnStartExport" class="primary">Iniciar exportação</button>
+        </div>
+      </div>
+    </div>
+
+    <input id="hiddenAudioInput" type="file" accept=".mp3,.wav,.ogg,.flac,.m4a,audio/*" hidden />
+    <input id="hiddenMediaInput" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.mov,image/*,video/*" hidden />
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>
