@@ -69,7 +69,9 @@ npm run test:e2e
 npm run build:win
 ```
 
-O `electron-builder` gera instalador NSIS (`.exe`) e versão portátil em `dist/`. O binário do FFmpeg é extraído de `app.asar` automaticamente.
+O script baixa o `ffmpeg.exe` oficial do Windows x64 e o `electron-builder` gera um `.zip` portátil em `dist/`. Extraia o zip e execute `Visualizador Musical.exe`. Não é necessário instalar Node.js nem FFmpeg.
+
+O FFmpeg do Windows fica em `resources/ffmpeg/ffmpeg.exe`. No aplicativo empacotado, o resolvedor também procura `resources/app.asar.unpacked`.
 
 Build Linux (AppImage):
 

@@ -11,3 +11,5 @@ tests/fixtures/*.mp3
 tests/fixtures/*.png
 tests/fixtures/*.mp4
 .cache/
+vendor/ffmpeg/**/*.exe
+vendor/ffmpeg/**/*.download

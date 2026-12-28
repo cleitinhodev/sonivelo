@@ -9,16 +9,22 @@
   "scripts": {
     "start": "electron .",
     "dev": "electron .",
-    "test": "node --test tests/*.test.js",
+    "test": "node scripts/fetch-win-ffmpeg.js && node --test tests/*.test.js",
     "test:e2e": "node scripts/e2e-export.js",
     "fixtures": "node scripts/generate-fixtures.js",
-    "build:win": "electron-builder --win nsis portable --x64",
+    "fetch:ffmpeg-win": "node scripts/fetch-win-ffmpeg.js",
+    "build:win": "node scripts/fetch-win-ffmpeg.js && electron-builder --win zip --x64",
     "build:linux": "electron-builder --linux AppImage --x64",
     "pack": "electron-builder --dir"
   },
   "build": {
     "appId": "com.visualizador.musical",
     "productName": "Visualizador Musical",
+    "compression": "maximum",
+    "electronLanguages": [
+      "en-US",
+      "pt-BR"
+    ],
     "directories": {
       "output": "dist"
     },
@@ -26,37 +32,44 @@
       "electron/**/*",
       "src/**/*",
       "assets/**/*",
-      "package.json"
+      "package.json",
+      "!**/node_modules/ffmpeg-static/ffmpeg",
+      "!**/node_modules/ffmpeg-static/ffmpeg.exe",
+      "!**/node_modules/ffmpeg-static/install.js",
+      "!**/node_modules/ffmpeg-static/example.js",
+      "!**/node_modules/ffmpeg-static/README.md",
+      "!**/node_modules/ffmpeg-static/types/**",
+      "!**/*.map",
+      "!**/tests/**",
+      "!**/scripts/**",
+      "!**/docs/**"
     ],
     "asar": true,
     "asarUnpack": [
       "**/node_modules/ffmpeg-static/**"
     ],
-    "extraResources": [],
+    "extraResources": [
+      {
+        "from": "vendor/ffmpeg/win32-x64/ffmpeg.exe",
+        "to": "ffmpeg/ffmpeg.exe"
+      }
+    ],
     "win": {
       "target": [
         {
-          "target": "nsis",
-          "arch": ["x64"]
-        },
-        {
-          "target": "portable",
-          "arch": ["x64"]
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
         }
       ],
-      "artifactName": "${productName}-${version}-${os}-${arch}.${ext}"
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "shortcutName": "Visualizador Musical"
-    },
-    "portable": {
-      "artifactName": "${productName}-${version}-portable.${ext}"
+      "signAndEditExecutable": false,
+      "artifactName": "VisualizadorMusical-${version}-win-x64.${ext}"
     },
     "linux": {
-      "target": ["AppImage"],
+      "target": [
+        "AppImage"
+      ],
       "category": "AudioVideo"
     }
   },
