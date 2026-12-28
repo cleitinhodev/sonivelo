@@ -33,6 +33,7 @@ function createWindow() {
   const query = {};
   if (process.argv.includes('--demo')) query.demo = '1';
   if (process.argv.includes('--e2e-export')) query.e2e = '1';
+  if (process.argv.includes('--capture')) query.capture = '1';
   const outDirArg = process.argv.find((a) => a.startsWith('--out-dir='));
   if (outDirArg) query.outDir = outDirArg.slice('--out-dir='.length);
 
@@ -63,6 +64,24 @@ ipcMain.handle('dialog:openMedia', async () => {
     title: 'Abrir mídia',
     properties: ['openFile'],
     filters: mediaFilters(),
+  });
+  return result.canceled ? null : result.filePaths[0];
+});
+
+ipcMain.handle('dialog:openFont', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: 'Carregar fonte',
+    properties: ['openFile'],
+    filters: [{ name: 'Fontes', extensions: ['ttf', 'otf', 'woff2'] }],
+  });
+  return result.canceled ? null : result.filePaths[0];
+});
+
+ipcMain.handle('dialog:openLogo', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: "Carregar marca d'água",
+    properties: ['openFile'],
+    filters: [{ name: 'Imagem', extensions: ['png', 'webp'] }],
   });
   return result.canceled ? null : result.filePaths[0];
 });
@@ -101,6 +120,25 @@ ipcMain.handle('fs:readFile', async (_evt, filePath) => {
 
 ipcMain.handle('fs:writeFile', async (_evt, filePath, contents) => {
   await fs.promises.writeFile(filePath, contents, 'utf8');
+  return true;
+});
+
+ipcMain.handle('capture:page', async () => {
+  if (!mainWindow) return null;
+  const image = await mainWindow.webContents.capturePage();
+  return image.toPNG();
+});
+
+ipcMain.handle('fs:writeBinary', async (_evt, filePath, dataUrl) => {
+  const raw = String(dataUrl || '');
+  const base64 = raw.includes(',') ? raw.slice(raw.indexOf(',') + 1) : raw;
+  await fs.promises.writeFile(filePath, Buffer.from(base64, 'base64'));
+  return true;
+});
+
+ipcMain.handle('fs:writeBuffer', async (_evt, filePath, buffer) => {
+  const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+  await fs.promises.writeFile(filePath, Buffer.from(bytes));
   return true;
 });
 

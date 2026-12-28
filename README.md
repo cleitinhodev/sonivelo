@@ -8,12 +8,18 @@ Aplicativo desktop em Electron para criar vídeos de música no estilo **NCS / T
 - Preview ao vivo com `AnalyserNode` e exportação offline determinística (FFT por quadro)
 - Fundo com imagem, GIF ou vídeo em loop, ou degradê personalizado
 - Controles de enquadramento, desfoque, brilho, saturação, vinheta, zoom e tremor no beat
-- Camada de partículas reativas
+- Partículas avançadas: círculos, faíscas, estrelas, quadrados e anéis, com explosão 360°, subida, queda, flutuação ou órbita
 - Elemento central com máscaras: Círculo, Quadrado Arredondado, Hexágono, Losango, Estrela e Livre
-- Estilos de espectro: Barras Circulares, Onda Circular, Barras Espelhadas, Pontos, Barras Lineares e Anel Duplo
-- Texto opcional com título, artista e pulso no beat
-- Predefinições: Trap Nation Clássico, NCS Neon, Lo-Fi Suave, Synthwave Retrô, Shorts Vibrante e Anel Duplo Pulse
-- Salvar e abrir projetos em JSON
+- Estilos de espectro: Barras Circulares, Onda Circular, Área Suave Circular, Barras Espelhadas, Pontos, Barras Lineares, Barras Lineares Centrais e Anel Duplo
+- Espelhamento independente: sem espelho, simétrico, radial (dentro + fora) e 4 quadrantes
+- Camadas / eco (até 3), pontas flutuantes e ondas de choque no beat
+- Faixa de reação: graves, médios, agudos ou geral
+- Efeitos de câmera: aberração cromática, flash, glitch/VHS sutil e vinheta pulsante
+- Barra de progresso e timer `MM:SS / MM:SS`
+- Texto com fontes integradas ou arquivo `.ttf` / `.otf` / `.woff2`, contorno, sombra e posição
+- Marca d'água PNG/WEBP em qualquer canto ou posição livre
+- Predefinições de vitrine, incluindo Trap Nation Multi-Camada, NCS Shockwave, Cyberpunk Glitch, Lo-Fi Minimal, Synthwave Retrô, Shorts Explosão 9:16 e Neon Espelhado 4X
+- Salvar e abrir projetos em JSON, com compatibilidade com arquivos da versão 1.0
 - Exportação MP4 para YouTube (16:9), Shorts/Reels (9:16) e quadrado (1:1), em 30 ou 60 FPS
 
 ## Requisitos
@@ -41,7 +47,7 @@ npm start
 
 1. Clique em **Carregar áudio** ou em **Usar faixa de demonstração**.
 2. Escolha a proporção do preview: **16:9**, **9:16** ou **1:1**.
-3. Ajuste fundo, partículas, elemento central, espectro e texto nos painéis laterais. Os painéis podem ser recolhidos.
+3. Ajuste a cena no painel esquerdo (seções recolhíveis) e o visual nas abas **Centro**, **Espectro**, **Efeitos** e **Texto & Logo**. Os painéis podem ser recolhidos.
 4. Use a barra inferior para reproduzir, pausar, buscar na linha do tempo e controlar o volume.
 5. Troque o visual com as predefinições ou salve o projeto em JSON.
 6. Clique em **Exportar vídeo**, escolha resolução, FPS, qualidade e o intervalo (faixa inteira ou clipe de prévia).

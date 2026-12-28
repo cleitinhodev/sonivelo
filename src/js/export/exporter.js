@@ -82,6 +82,10 @@ export class VideoExporter {
     const media = this.getMedia();
     const startedAt = performance.now();
 
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      await document.fonts.ready;
+    }
+
     await window.desktop.startExport({
       width,
       height,
@@ -106,7 +110,10 @@ export class VideoExporter {
         updateAnimatedMedia(media.center, t);
         await seekVideoMedia(media.background, t);
         await seekVideoMedia(media.center, t);
-        this.engine.render(ctx, settings, analysis, media, t, 1 / fps);
+        this.engine.render(ctx, settings, analysis, media, t, 1 / fps, {
+          current: t,
+          duration: audioDuration,
+        });
         const pixels = ctx.getImageData(0, 0, width, height).data;
         await window.desktop.writeFrame(pixels);
         if (onProgress) {

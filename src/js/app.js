@@ -9,6 +9,7 @@ import {
 } from './engine/presets.js';
 import { saveProjectJson, loadProjectJson } from './engine/project.js';
 import { VisualizerEngine } from './engine/visualizer.js';
+import { registerCustomFont } from './engine/fonts.js';
 import {
   classifyPath,
   loadVisualFromPath,
@@ -20,7 +21,7 @@ import {
 import { VideoExporter, formatDuration } from './export/exporter.js';
 
 const canvas = document.getElementById('previewCanvas');
-const ctx = canvas.getContext('2d');
+const ctx = canvas.getContext('2d', { willReadFrequently: true });
 const engine = new VisualizerEngine();
 const audioEl = new Audio();
 audioEl.preload = 'auto';
@@ -33,6 +34,8 @@ const state = {
   playing: false,
   background: null,
   center: null,
+  logo: null,
+  fontPath: null,
   live: null,
   audioCtx: null,
   sourceNode: null,
@@ -44,7 +47,7 @@ const state = {
 const exporter = new VideoExporter({
   engine,
   getSettings: () => state.settings,
-  getMedia: () => ({ background: state.background, center: state.center }),
+  getMedia: () => ({ background: state.background, center: state.center, logo: state.logo }),
 });
 
 function $(id) {
@@ -97,6 +100,10 @@ function bindControls() {
       else if (el.type === 'range' || el.type === 'number') value = Number(el.value);
       else value = el.value;
       setByPath(state.settings, path, value);
+      if (path === 'text.fontId') {
+        state.settings.text.customFontFamily = '';
+        $('fontName').textContent = 'Fonte integrada ativa.';
+      }
       if (path === 'spectrum.barCount' || path === 'spectrum.smoothing' || path === 'spectrum.sensitivity' || path === 'spectrum.focus') {
         state.live?.configure({
           barCount: state.settings.spectrum.barCount,
@@ -239,6 +246,33 @@ async function resetCenter() {
   $('centerName').textContent = 'Arte padrão ativa.';
 }
 
+async function setLogo(filePath) {
+  revokeMedia(state.logo);
+  state.logo = await loadVisualFromPath(filePath);
+  state.settings.logo.enabled = true;
+  $('logoName').textContent = filePath.split(/[\\/]/).pop();
+  syncControlsFromSettings();
+}
+
+function clearLogo() {
+  revokeMedia(state.logo);
+  state.logo = null;
+  state.settings.logo.enabled = false;
+  $('logoName').textContent = "Nenhuma marca d'água carregada.";
+  syncControlsFromSettings();
+}
+
+async function loadCustomFont(filePath) {
+  const data = await window.desktop.readFile(filePath);
+  const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+  const copy = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  const family = 'CustomUserFont';
+  await registerCustomFont(copy, family);
+  state.settings.text.customFontFamily = family;
+  state.fontPath = filePath;
+  $('fontName').textContent = filePath.split(/[\\/]/).pop();
+}
+
 function currentAnalysis(timeSec) {
   if (state.live && state.audioPath && !audioEl.paused) {
     return state.live.sample();
@@ -249,6 +283,13 @@ function currentAnalysis(timeSec) {
   return idleAnalysis(timeSec, state.settings.spectrum.barCount);
 }
 
+function playbackState() {
+  return {
+    current: state.audioPath ? audioEl.currentTime : 0,
+    duration: state.duration || 0,
+  };
+}
+
 function tick(ts) {
   const dt = Math.min(0.05, (ts - state.lastTs) / 1000);
   state.lastTs = ts;
@@ -256,7 +297,15 @@ function tick(ts) {
   updateAnimatedMedia(state.background, timeSec);
   updateAnimatedMedia(state.center, timeSec);
   const analysis = currentAnalysis(timeSec);
-  engine.render(ctx, state.settings, analysis, { background: state.background, center: state.center }, timeSec, dt);
+  engine.render(
+    ctx,
+    state.settings,
+    analysis,
+    { background: state.background, center: state.center, logo: state.logo },
+    timeSec,
+    dt,
+    playbackState()
+  );
 
   if (state.audioPath && !state.seeking) {
     $('timeCurrent').textContent = formatTime(audioEl.currentTime);
@@ -326,6 +375,17 @@ function setupPanels() {
   });
 }
 
+function setupTabs() {
+  $('visualTabs').addEventListener('click', (ev) => {
+    const btn = ev.target.closest('button[data-tab]');
+    if (!btn) return;
+    document.querySelectorAll('#visualTabs button').forEach((el) => el.classList.toggle('active', el === btn));
+    document.querySelectorAll('.tab-panel').forEach((panel) => {
+      panel.hidden = panel.dataset.panel !== btn.dataset.tab;
+    });
+  });
+}
+
 function setupAspect() {
   $('aspectSeg').addEventListener('click', (ev) => {
     const btn = ev.target.closest('button[data-aspect]');
@@ -361,6 +421,15 @@ function setupFiles() {
     $('backgroundName').textContent = 'Sem mídia: degradê personalizado.';
   });
   $('btnResetCenter').addEventListener('click', resetCenter);
+  $('btnLoadFont').addEventListener('click', async () => {
+    const filePath = await window.desktop.openFont();
+    if (filePath) await loadCustomFont(filePath);
+  });
+  $('btnLoadLogo').addEventListener('click', async () => {
+    const filePath = await window.desktop.openLogo();
+    if (filePath) await setLogo(filePath);
+  });
+  $('btnClearLogo').addEventListener('click', clearLogo);
 
   const stage = document.querySelector('.stage');
   stage.addEventListener('dragover', (ev) => {
@@ -386,13 +455,15 @@ function setupPresetsAndProject() {
     const id = $('presetSelect').value;
     if (!id) return;
     state.settings = applyPreset(id, state.settings);
-    syncControlsFromSettings();
+    if (state.settings.aspect) syncControlsFromSettings();
+    else syncControlsFromSettings();
     state.live?.configure({
       barCount: state.settings.spectrum.barCount,
       smoothing: state.settings.spectrum.smoothing,
       gain: state.settings.spectrum.sensitivity,
       focus: state.settings.spectrum.focus,
     });
+    engine.resetMotion();
   });
 
   $('btnSaveProject').addEventListener('click', async () => {
@@ -402,6 +473,8 @@ function setupPresetsAndProject() {
       audioPath: state.audioPath,
       backgroundPath: state.background?.path || null,
       centerPath: state.center?.path || null,
+      logoPath: state.logo?.path || null,
+      fontPath: state.fontPath,
     });
     await window.desktop.writeFile(filePath, json);
   });
@@ -422,6 +495,12 @@ function setupPresetsAndProject() {
     }
     if (project.meta.centerPath && (await window.desktop.exists(project.meta.centerPath))) {
       await setCenter(project.meta.centerPath);
+    }
+    if (project.meta.logoPath && (await window.desktop.exists(project.meta.logoPath))) {
+      await setLogo(project.meta.logoPath);
+    }
+    if (project.meta.fontPath && (await window.desktop.exists(project.meta.fontPath))) {
+      await loadCustomFont(project.meta.fontPath);
     }
   });
 }
@@ -506,19 +585,25 @@ async function runE2E() {
       await setBackground(artwork);
     }
     await resetCenter();
-    state.settings = applyPreset('ncs-neon');
-    syncControlsFromSettings();
     await togglePlay();
     await new Promise((r) => setTimeout(r, 800));
 
     const exports = [];
     const jobs = [
-      { name: 'export-16x9.mp4', width: 1280, height: 720, aspect: '16:9' },
-      { name: 'export-9x16.mp4', width: 720, height: 1280, aspect: '9:16' },
+      { name: 'export-16x9.mp4', width: 1280, height: 720, aspect: '16:9', preset: 'trap-multilayer' },
+      { name: 'export-9x16.mp4', width: 720, height: 1280, aspect: '9:16', preset: 'shorts-explosao' },
     ];
     for (const job of jobs) {
+      state.settings = applyPreset(job.preset);
       state.settings.aspect = job.aspect;
       syncControlsFromSettings();
+      state.live?.configure({
+        barCount: state.settings.spectrum.barCount,
+        smoothing: state.settings.spectrum.smoothing,
+        gain: state.settings.spectrum.sensitivity,
+        focus: state.settings.spectrum.focus,
+      });
+      await document.fonts.ready;
       const outputPath = `${outDir}/${job.name}`;
       const result = await exporter.exportVideo({
         audioPath: state.audioPath,
@@ -540,25 +625,78 @@ async function runE2E() {
   }
 }
 
+async function runCapture() {
+  const params = new URLSearchParams(window.location.search);
+  const outDir = params.get('outDir');
+  const resultPath = `${outDir}/capture-result.json`;
+  try {
+    await loadDemoAudio();
+    const artwork = fileUrlToPath('../assets/demo-artwork.png');
+    if (await window.desktop.exists(artwork)) await setBackground(artwork);
+    await resetCenter();
+    try {
+      await togglePlay();
+    } catch (_) {}
+
+    const shots = [
+      { preset: 'trap-multilayer', aspect: '16:9', file: 'preview_16x9_trap_multilayer.png', ui: 'ui_16x9_trap_multilayer.png', wait: 1400 },
+      { preset: 'ncs-shockwave', aspect: '16:9', file: 'preview_16x9_ncs_shockwave.png', wait: 1200 },
+      { preset: 'shorts-explosao', aspect: '9:16', file: 'preview_9x16_shorts_explosao.png', ui: 'ui_9x16_shorts_explosao.png', wait: 1400 },
+      { preset: 'neon-quad', aspect: '16:9', file: 'preview_16x9_neon_quad.png', wait: 1100 },
+    ];
+    const files = [];
+    for (const shot of shots) {
+      state.settings = applyPreset(shot.preset);
+      state.settings.aspect = shot.aspect;
+      $('presetSelect').value = shot.preset;
+      syncControlsFromSettings();
+      state.live?.configure({
+        barCount: state.settings.spectrum.barCount,
+        smoothing: state.settings.spectrum.smoothing,
+        gain: state.settings.spectrum.sensitivity,
+        focus: state.settings.spectrum.focus,
+      });
+      engine.resetMotion();
+      await new Promise((r) => setTimeout(r, shot.wait));
+      const dataUrl = canvas.toDataURL('image/png');
+      const dest = `${outDir}/${shot.file}`;
+      await window.desktop.writeBinary(dest, dataUrl);
+      files.push(dest);
+      if (shot.ui) {
+        const png = await window.desktop.capturePage();
+        const uiDest = `${outDir}/${shot.ui}`;
+        await window.desktop.writeBuffer(uiDest, png);
+        files.push(uiDest);
+      }
+    }
+    await window.desktop.writeE2EResult(resultPath, { ok: true, files });
+  } catch (err) {
+    await window.desktop.writeE2EResult(resultPath, { ok: false, error: err.message || String(err) });
+  } finally {
+    await window.desktop.quitApp();
+  }
+}
+
 async function boot() {
   fillPresets();
   fillResolutions();
   bindControls();
   setupTransport();
   setupPanels();
+  setupTabs();
   setupAspect();
   setupFiles();
   setupPresetsAndProject();
   setupExport();
   await resetCenter();
-  state.settings = applyPreset('trap-nation');
-  $('presetSelect').value = 'trap-nation';
+  state.settings = applyPreset('trap-multilayer');
+  $('presetSelect').value = 'trap-multilayer';
   syncControlsFromSettings();
   window.addEventListener('resize', resizePreview);
   requestAnimationFrame(tick);
 
   const params = new URLSearchParams(window.location.search);
-  if (params.get('demo') === '1' || params.get('e2e') === '1') {
+  if (params.get('demo') === '1' || params.get('e2e') === '1' || params.get('capture') === '1') {
     await loadDemoAudio();
     const artwork = fileUrlToPath('../assets/demo-artwork.png');
     if (await window.desktop.exists(artwork)) {
@@ -574,6 +712,9 @@ async function boot() {
   if (params.get('e2e') === '1') {
     await runE2E();
   }
+  if (params.get('capture') === '1') {
+    await runCapture();
+  }
 }
 
 window.__visualizerApp = {
@@ -583,6 +724,8 @@ window.__visualizerApp = {
   loadDemoAudio,
   setBackground,
   setCenter,
+  setLogo,
+  loadCustomFont,
   startExportFromUi,
   applyPreset: (id) => {
     state.settings = applyPreset(id);

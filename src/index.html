@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self';"
+      content="default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self';"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Visualizador Musical</title>
@@ -17,7 +17,7 @@
           <div class="logo-mark"></div>
           <div>
             <strong>Visualizador Musical</strong>
-            <span>Estúdio NCS / Trap Nation</span>
+            <span>Estúdio NCS / Trap Nation · 1.1.0</span>
           </div>
         </div>
         <div class="top-actions">
@@ -38,25 +38,21 @@
             <button class="icon-btn" data-collapse="left" title="Recolher painel">⟨</button>
           </div>
 
-          <section>
-            <h3>Áudio</h3>
+          <details class="fold" open>
+            <summary>Áudio e proporção</summary>
             <button id="btnOpenAudio" class="block">Carregar áudio</button>
             <button id="btnDemoAudio" class="block ghost">Usar faixa de demonstração</button>
             <p id="audioName" class="hint">Nenhuma faixa carregada. O preview usa animação ociosa.</p>
             <p class="hint">Formatos: MP3, WAV, OGG, FLAC, M4A</p>
-          </section>
-
-          <section>
-            <h3>Proporção do preview</h3>
             <div class="seg" id="aspectSeg">
               <button data-aspect="16:9" class="active">16:9</button>
               <button data-aspect="9:16">9:16</button>
               <button data-aspect="1:1">1:1</button>
             </div>
-          </section>
+          </details>
 
-          <section>
-            <h3>Fundo</h3>
+          <details class="fold" open>
+            <summary>Fundo</summary>
             <button id="btnOpenBackground" class="block">Carregar imagem, GIF ou vídeo</button>
             <button id="btnClearBackground" class="block ghost">Usar degradê</button>
             <p id="backgroundName" class="hint">Sem mídia: degradê personalizado.</p>
@@ -76,18 +72,56 @@
               <label>Cor A <input type="color" data-bind="background.colorA" /></label>
               <label>Cor B <input type="color" data-bind="background.colorB" /></label>
             </div>
-          </section>
+          </details>
 
-          <section>
-            <h3>Partículas</h3>
-            <label class="check"><input type="checkbox" data-bind="particles.enabled" /> Ativar partículas flutuantes</label>
+          <details class="fold">
+            <summary>Partículas avançadas</summary>
+            <label class="check"><input type="checkbox" data-bind="particles.enabled" /> Ativar partículas</label>
+            <label>Forma
+              <select data-bind="particles.shape">
+                <option value="circle">Círculos</option>
+                <option value="spark">Faíscas</option>
+                <option value="star">Estrelas</option>
+                <option value="square">Quadrados</option>
+                <option value="ring">Anéis</option>
+              </select>
+            </label>
+            <label>Movimento
+              <select data-bind="particles.motion">
+                <option value="explode">Explosão 360°</option>
+                <option value="rise">Subindo</option>
+                <option value="fall">Caindo</option>
+                <option value="float">Flutuando</option>
+                <option value="orbit">Órbita</option>
+              </select>
+            </label>
             <label>Quantidade <input type="range" min="0" max="180" step="1" data-bind="particles.count" /><span data-val="particles.count"></span></label>
             <label>Velocidade <input type="range" min="0.1" max="3" step="0.05" data-bind="particles.speed" /><span data-val="particles.speed"></span></label>
             <label>Tamanho <input type="range" min="0.5" max="8" step="0.1" data-bind="particles.size" /><span data-val="particles.size"></span></label>
+            <label>Tamanho mínimo <input type="range" min="0.2" max="4" step="0.1" data-bind="particles.sizeMin" /><span data-val="particles.sizeMin"></span></label>
+            <label>Tamanho máximo <input type="range" min="0.4" max="8" step="0.1" data-bind="particles.sizeMax" /><span data-val="particles.sizeMax"></span></label>
+            <label>Rastro <input type="range" min="0" max="1" step="0.01" data-bind="particles.trail" /><span data-val="particles.trail"></span></label>
+            <label>Opacidade <input type="range" min="0.1" max="1" step="0.01" data-bind="particles.opacity" /><span data-val="particles.opacity"></span></label>
             <label>Brilho <input type="range" min="0" max="2.5" step="0.05" data-bind="particles.glow" /><span data-val="particles.glow"></span></label>
             <label>Impulso no beat <input type="range" min="0" max="3" step="0.05" data-bind="particles.beatBoost" /><span data-val="particles.beatBoost"></span></label>
             <label>Cor <input type="color" data-bind="particles.color" /></label>
-          </section>
+          </details>
+
+          <details class="fold">
+            <summary>Barra de progresso</summary>
+            <label>Modo
+              <select data-bind="progress.mode">
+                <option value="off">Desligada</option>
+                <option value="bottom">Linha inferior</option>
+                <option value="top">Linha superior</option>
+                <option value="arc">Arco no centro</option>
+              </select>
+            </label>
+            <label>Cor <input type="color" data-bind="progress.color" /></label>
+            <label>Espessura <input type="range" min="1" max="12" step="0.5" data-bind="progress.thickness" /><span data-val="progress.thickness"></span></label>
+            <label>Opacidade <input type="range" min="0.1" max="1" step="0.01" data-bind="progress.opacity" /><span data-val="progress.opacity"></span></label>
+            <label class="check"><input type="checkbox" data-bind="progress.showTime" /> Mostrar MM:SS / MM:SS</label>
+          </details>
         </aside>
 
         <section class="stage">
@@ -105,95 +139,214 @@
             <button class="icon-btn" data-collapse="right" title="Recolher painel">⟩</button>
           </div>
 
-          <section>
-            <h3>Elemento central</h3>
-            <button id="btnOpenCenter" class="block">Carregar arte, GIF ou vídeo</button>
-            <button id="btnResetCenter" class="block ghost">Restaurar arte padrão</button>
-            <p id="centerName" class="hint">Arte padrão ativa.</p>
-            <label>Forma
-              <select data-bind="center.shape">
-                <option value="circle">Círculo</option>
-                <option value="roundedSquare">Quadrado Arredondado</option>
-                <option value="hexagon">Hexágono</option>
-                <option value="diamond">Losango</option>
-                <option value="star">Estrela</option>
-                <option value="free">Livre</option>
-              </select>
-            </label>
-            <label>Enquadramento
-              <select data-bind="center.fit">
-                <option value="cover">Cobrir</option>
-                <option value="contain">Conter</option>
-              </select>
-            </label>
-            <label>Tamanho <input type="range" min="0.08" max="0.42" step="0.005" data-bind="center.size" /><span data-val="center.size"></span></label>
-            <label>Deslocar X <input type="range" min="-0.3" max="0.3" step="0.005" data-bind="center.offsetX" /><span data-val="center.offsetX"></span></label>
-            <label>Deslocar Y <input type="range" min="-0.3" max="0.3" step="0.005" data-bind="center.offsetY" /><span data-val="center.offsetY"></span></label>
-            <label>Espessura da borda <input type="range" min="0" max="24" step="0.5" data-bind="center.borderThickness" /><span data-val="center.borderThickness"></span></label>
-            <div class="row">
-              <label>Cor da borda <input type="color" data-bind="center.borderColor" /></label>
-              <label>Cor do brilho <input type="color" data-bind="center.glowColor" /></label>
-            </div>
-            <label>Raio do brilho <input type="range" min="0" max="80" step="1" data-bind="center.glowRadius" /><span data-val="center.glowRadius"></span></label>
-            <label>Sombra <input type="range" min="0" max="1" step="0.01" data-bind="center.shadow" /><span data-val="center.shadow"></span></label>
-            <label>Rotação contínua <input type="range" min="-40" max="40" step="0.5" data-bind="center.rotationSpeed" /><span data-val="center.rotationSpeed"></span></label>
-            <label>Pulso no beat <input type="range" min="0" max="0.4" step="0.005" data-bind="center.pulseIntensity" /><span data-val="center.pulseIntensity"></span></label>
-            <label>Suavização do pulso <input type="range" min="0" max="0.95" step="0.01" data-bind="center.pulseSmoothing" /><span data-val="center.pulseSmoothing"></span></label>
-          </section>
+          <div class="tabs" id="visualTabs">
+            <button data-tab="centro" class="active">Centro</button>
+            <button data-tab="espectro">Espectro</button>
+            <button data-tab="efeitos">Efeitos</button>
+            <button data-tab="texto">Texto &amp; Logo</button>
+          </div>
 
-          <section>
-            <h3>Espectro</h3>
-            <label>Estilo
-              <select data-bind="spectrum.style">
-                <option value="circularBars">Barras Circulares</option>
-                <option value="radialWave">Onda Circular</option>
-                <option value="mirroredBars">Barras Espelhadas</option>
-                <option value="radialDots">Pontos</option>
-                <option value="linearBars">Barras Lineares</option>
-                <option value="dualRing">Anel Duplo</option>
-              </select>
-            </label>
-            <label>Quantidade de barras <input type="range" min="16" max="160" step="1" data-bind="spectrum.barCount" /><span data-val="spectrum.barCount"></span></label>
-            <label>Espessura <input type="range" min="1" max="16" step="0.1" data-bind="spectrum.thickness" /><span data-val="spectrum.thickness"></span></label>
-            <label>Altura mínima <input type="range" min="0" max="40" step="1" data-bind="spectrum.minHeight" /><span data-val="spectrum.minHeight"></span></label>
-            <label>Altura máxima <input type="range" min="20" max="220" step="1" data-bind="spectrum.maxHeight" /><span data-val="spectrum.maxHeight"></span></label>
-            <label>Raio interno <input type="range" min="0.08" max="0.45" step="0.005" data-bind="spectrum.innerRadius" /><span data-val="spectrum.innerRadius"></span></label>
-            <label>Arredondamento <input type="range" min="0" max="1" step="0.01" data-bind="spectrum.rounding" /><span data-val="spectrum.rounding"></span></label>
-            <label>Modo de cor
-              <select data-bind="spectrum.colorMode">
-                <option value="solid">Sólida</option>
-                <option value="gradient">Degradê de 2 cores</option>
-                <option value="rainbow">Arco-íris</option>
-              </select>
-            </label>
-            <div class="row">
-              <label>Cor A <input type="color" data-bind="spectrum.colorA" /></label>
-              <label>Cor B <input type="color" data-bind="spectrum.colorB" /></label>
-            </div>
-            <label>Intensidade do brilho <input type="range" min="0" max="2.5" step="0.05" data-bind="spectrum.glow" /><span data-val="spectrum.glow"></span></label>
-            <label>Rotação <input type="range" min="-40" max="40" step="0.5" data-bind="spectrum.rotationSpeed" /><span data-val="spectrum.rotationSpeed"></span></label>
-            <label>Suavização <input type="range" min="0" max="0.95" step="0.01" data-bind="spectrum.smoothing" /><span data-val="spectrum.smoothing"></span></label>
-            <label>Sensibilidade <input type="range" min="0.4" max="3" step="0.05" data-bind="spectrum.sensitivity" /><span data-val="spectrum.sensitivity"></span></label>
-            <label>Foco de frequência
-              <select data-bind="spectrum.focus">
-                <option value="full">Completo</option>
-                <option value="bass">Graves</option>
-                <option value="mid">Médios</option>
-                <option value="treble">Agudos</option>
-              </select>
-            </label>
-          </section>
+          <div class="tab-panel" data-panel="centro">
+            <section>
+              <h3>Elemento central</h3>
+              <button id="btnOpenCenter" class="block">Carregar arte, GIF ou vídeo</button>
+              <button id="btnResetCenter" class="block ghost">Restaurar arte padrão</button>
+              <p id="centerName" class="hint">Arte padrão ativa.</p>
+              <label>Forma
+                <select data-bind="center.shape">
+                  <option value="circle">Círculo</option>
+                  <option value="roundedSquare">Quadrado Arredondado</option>
+                  <option value="hexagon">Hexágono</option>
+                  <option value="diamond">Losango</option>
+                  <option value="star">Estrela</option>
+                  <option value="free">Livre</option>
+                </select>
+              </label>
+              <label>Enquadramento
+                <select data-bind="center.fit">
+                  <option value="cover">Cobrir</option>
+                  <option value="contain">Conter</option>
+                </select>
+              </label>
+              <label>Tamanho <input type="range" min="0.08" max="0.42" step="0.005" data-bind="center.size" /><span data-val="center.size"></span></label>
+              <label>Deslocar X <input type="range" min="-0.3" max="0.3" step="0.005" data-bind="center.offsetX" /><span data-val="center.offsetX"></span></label>
+              <label>Deslocar Y <input type="range" min="-0.3" max="0.3" step="0.005" data-bind="center.offsetY" /><span data-val="center.offsetY"></span></label>
+              <label>Espessura da borda <input type="range" min="0" max="24" step="0.5" data-bind="center.borderThickness" /><span data-val="center.borderThickness"></span></label>
+              <div class="row">
+                <label>Cor da borda <input type="color" data-bind="center.borderColor" /></label>
+                <label>Cor do brilho <input type="color" data-bind="center.glowColor" /></label>
+              </div>
+              <label>Raio do brilho <input type="range" min="0" max="80" step="1" data-bind="center.glowRadius" /><span data-val="center.glowRadius"></span></label>
+              <label>Sombra <input type="range" min="0" max="1" step="0.01" data-bind="center.shadow" /><span data-val="center.shadow"></span></label>
+              <label>Rotação contínua <input type="range" min="-40" max="40" step="0.5" data-bind="center.rotationSpeed" /><span data-val="center.rotationSpeed"></span></label>
+              <label>Pulso no beat <input type="range" min="0" max="0.4" step="0.005" data-bind="center.pulseIntensity" /><span data-val="center.pulseIntensity"></span></label>
+              <label>Suavização do pulso <input type="range" min="0" max="0.95" step="0.01" data-bind="center.pulseSmoothing" /><span data-val="center.pulseSmoothing"></span></label>
+            </section>
+          </div>
 
-          <section>
-            <h3>Texto</h3>
-            <label class="check"><input type="checkbox" data-bind="text.enabled" /> Mostrar título e artista</label>
-            <label>Título <input type="text" data-bind="text.title" maxlength="60" /></label>
-            <label>Artista <input type="text" data-bind="text.artist" maxlength="60" /></label>
-            <label>Tamanho da fonte <input type="range" min="18" max="84" step="1" data-bind="text.fontSize" /><span data-val="text.fontSize"></span></label>
-            <label>Posição vertical <input type="range" min="0.1" max="0.95" step="0.01" data-bind="text.vertical" /><span data-val="text.vertical"></span></label>
-            <label>Cor <input type="color" data-bind="text.color" /></label>
-            <label class="check"><input type="checkbox" data-bind="text.beatPulse" /> Pulso sutil no beat</label>
-          </section>
+          <div class="tab-panel" data-panel="espectro" hidden>
+            <section>
+              <h3>Espectro</h3>
+              <label>Estilo
+                <select data-bind="spectrum.style">
+                  <option value="circularBars">Barras Circulares</option>
+                  <option value="radialWave">Onda Circular</option>
+                  <option value="smoothArea">Área Suave Circular</option>
+                  <option value="mirroredBars">Barras Espelhadas</option>
+                  <option value="radialDots">Pontos</option>
+                  <option value="linearBars">Barras Lineares</option>
+                  <option value="linearCentered">Barras Lineares Centrais</option>
+                  <option value="dualRing">Anel Duplo</option>
+                </select>
+              </label>
+              <label>Espelhamento
+                <select data-bind="spectrum.mirror">
+                  <option value="none">Sem espelho</option>
+                  <option value="bilateral">Simétrico (Esquerda / Direita)</option>
+                  <option value="radial">Radial (Dentro + Fora)</option>
+                  <option value="quad">4 Quadrantes</option>
+                </select>
+              </label>
+              <p class="hint">Nos estilos lineares, qualquer espelhamento também reflete as barras para cima e para baixo.</p>
+              <label>Quantidade de barras <input type="range" min="16" max="160" step="1" data-bind="spectrum.barCount" /><span data-val="spectrum.barCount"></span></label>
+              <label>Espessura <input type="range" min="1" max="16" step="0.1" data-bind="spectrum.thickness" /><span data-val="spectrum.thickness"></span></label>
+              <label>Altura mínima <input type="range" min="0" max="40" step="1" data-bind="spectrum.minHeight" /><span data-val="spectrum.minHeight"></span></label>
+              <label>Altura máxima <input type="range" min="20" max="220" step="1" data-bind="spectrum.maxHeight" /><span data-val="spectrum.maxHeight"></span></label>
+              <label>Raio interno <input type="range" min="0.08" max="0.45" step="0.005" data-bind="spectrum.innerRadius" /><span data-val="spectrum.innerRadius"></span></label>
+              <label>Arredondamento <input type="range" min="0" max="1" step="0.01" data-bind="spectrum.rounding" /><span data-val="spectrum.rounding"></span></label>
+              <label>Modo de cor
+                <select data-bind="spectrum.colorMode">
+                  <option value="solid">Sólida</option>
+                  <option value="gradient">Degradê de 2 cores</option>
+                  <option value="rainbow">Arco-íris</option>
+                </select>
+              </label>
+              <div class="row">
+                <label>Cor A <input type="color" data-bind="spectrum.colorA" /></label>
+                <label>Cor B <input type="color" data-bind="spectrum.colorB" /></label>
+              </div>
+              <label>Intensidade do brilho <input type="range" min="0" max="2.5" step="0.05" data-bind="spectrum.glow" /><span data-val="spectrum.glow"></span></label>
+              <label>Rotação <input type="range" min="-40" max="40" step="0.5" data-bind="spectrum.rotationSpeed" /><span data-val="spectrum.rotationSpeed"></span></label>
+              <label>Suavização <input type="range" min="0" max="0.95" step="0.01" data-bind="spectrum.smoothing" /><span data-val="spectrum.smoothing"></span></label>
+              <label>Sensibilidade <input type="range" min="0.4" max="3" step="0.05" data-bind="spectrum.sensitivity" /><span data-val="spectrum.sensitivity"></span></label>
+              <label>Foco de frequência
+                <select data-bind="spectrum.focus">
+                  <option value="full">Completo</option>
+                  <option value="bass">Graves</option>
+                  <option value="mid">Médios</option>
+                  <option value="treble">Agudos</option>
+                </select>
+              </label>
+            </section>
+
+            <section>
+              <h3>Camadas / Eco</h3>
+              <label>Camadas <input type="range" min="0" max="3" step="1" data-bind="spectrum.echo.layers" /><span data-val="spectrum.echo.layers"></span></label>
+              <label>Atraso / suavização <input type="range" min="0.1" max="1.5" step="0.01" data-bind="spectrum.echo.delay" /><span data-val="spectrum.echo.delay"></span></label>
+              <label>Deslocamento de escala <input type="range" min="0" max="0.4" step="0.01" data-bind="spectrum.echo.scale" /><span data-val="spectrum.echo.scale"></span></label>
+              <label>Opacidade <input type="range" min="0.05" max="0.9" step="0.01" data-bind="spectrum.echo.opacity" /><span data-val="spectrum.echo.opacity"></span></label>
+              <div class="row three">
+                <label>Cor 1 <input type="color" data-bind="spectrum.echo.color1" /></label>
+                <label>Cor 2 <input type="color" data-bind="spectrum.echo.color2" /></label>
+                <label>Cor 3 <input type="color" data-bind="spectrum.echo.color3" /></label>
+              </div>
+            </section>
+
+            <section>
+              <h3>Pontas flutuantes</h3>
+              <label class="check"><input type="checkbox" data-bind="spectrum.peaks.enabled" /> Ativar pontas / caps</label>
+              <label>Gravidade / queda <input type="range" min="0.2" max="4" step="0.05" data-bind="spectrum.peaks.gravity" /><span data-val="spectrum.peaks.gravity"></span></label>
+              <label>Cor <input type="color" data-bind="spectrum.peaks.color" /></label>
+            </section>
+          </div>
+
+          <div class="tab-panel" data-panel="efeitos" hidden>
+            <section>
+              <h3>Faixa de reação</h3>
+              <label>Banda que dirige pulso, ondas e câmera
+                <select data-bind="reactionBand">
+                  <option value="bass">Graves (Bass)</option>
+                  <option value="mid">Médios (Mids)</option>
+                  <option value="treble">Agudos (Highs)</option>
+                  <option value="full">Geral (Full)</option>
+                </select>
+              </label>
+            </section>
+
+            <section>
+              <h3>Ondas de choque</h3>
+              <label class="check"><input type="checkbox" data-bind="shockwave.enabled" /> Ativar ondas de choque</label>
+              <label>Limiar / sensibilidade <input type="range" min="0.1" max="0.9" step="0.01" data-bind="shockwave.threshold" /><span data-val="shockwave.threshold"></span></label>
+              <label>Velocidade de expansão <input type="range" min="0.3" max="3" step="0.05" data-bind="shockwave.speed" /><span data-val="shockwave.speed"></span></label>
+              <label>Espessura <input type="range" min="1" max="12" step="0.5" data-bind="shockwave.thickness" /><span data-val="shockwave.thickness"></span></label>
+              <label>Brilho <input type="range" min="0" max="2.5" step="0.05" data-bind="shockwave.glow" /><span data-val="shockwave.glow"></span></label>
+              <label>Cor <input type="color" data-bind="shockwave.color" /></label>
+            </section>
+
+            <section>
+              <h3>Câmera e lente</h3>
+              <label>Aberração cromática (RGB Split) <input type="range" min="0" max="1.5" step="0.01" data-bind="camera.rgbSplit" /><span data-val="camera.rgbSplit"></span></label>
+              <label>Flash no grave <input type="range" min="0" max="1" step="0.01" data-bind="camera.flash" /><span data-val="camera.flash"></span></label>
+              <label>Cor do flash <input type="color" data-bind="camera.flashColor" /></label>
+              <label class="check"><input type="checkbox" data-bind="camera.glitch" /> Glitch / VHS sutil</label>
+              <label>Intensidade do glitch <input type="range" min="0" max="1" step="0.01" data-bind="camera.glitchIntensity" /><span data-val="camera.glitchIntensity"></span></label>
+              <label>Vinheta pulsante <input type="range" min="0" max="1" step="0.01" data-bind="camera.vignettePulse" /><span data-val="camera.vignettePulse"></span></label>
+            </section>
+          </div>
+
+          <div class="tab-panel" data-panel="texto" hidden>
+            <section>
+              <h3>Texto e fontes</h3>
+              <label class="check"><input type="checkbox" data-bind="text.enabled" /> Mostrar título e artista</label>
+              <label>Título <input type="text" data-bind="text.title" maxlength="60" /></label>
+              <label>Artista <input type="text" data-bind="text.artist" maxlength="60" /></label>
+              <label>Fonte
+                <select data-bind="text.fontId" id="fontSelect">
+                  <option value="segoe">Segoe UI</option>
+                  <option value="georgia">Georgia</option>
+                  <option value="impact">Impact</option>
+                  <option value="trebuchet">Trebuchet</option>
+                  <option value="consolas">Consolas</option>
+                  <option value="verdana">Verdana</option>
+                </select>
+              </label>
+              <button id="btnLoadFont" class="block">Carregar fonte .ttf, .otf ou .woff2</button>
+              <p id="fontName" class="hint">Fonte integrada ativa.</p>
+              <label>Tamanho da fonte <input type="range" min="18" max="84" step="1" data-bind="text.fontSize" /><span data-val="text.fontSize"></span></label>
+              <label>Posição vertical <input type="range" min="0.1" max="0.95" step="0.01" data-bind="text.vertical" /><span data-val="text.vertical"></span></label>
+              <label>Deslocar X <input type="range" min="-0.4" max="0.4" step="0.005" data-bind="text.offsetX" /><span data-val="text.offsetX"></span></label>
+              <label>Deslocar Y <input type="range" min="-0.4" max="0.4" step="0.005" data-bind="text.offsetY" /><span data-val="text.offsetY"></span></label>
+              <label>Espaçamento entre letras <input type="range" min="-2" max="16" step="0.5" data-bind="text.letterSpacing" /><span data-val="text.letterSpacing"></span></label>
+              <label>Contorno <input type="range" min="0" max="12" step="0.5" data-bind="text.stroke" /><span data-val="text.stroke"></span></label>
+              <div class="row">
+                <label>Cor do texto <input type="color" data-bind="text.color" /></label>
+                <label>Cor do contorno <input type="color" data-bind="text.strokeColor" /></label>
+              </div>
+              <label>Sombra <input type="range" min="0" max="32" step="1" data-bind="text.shadow" /><span data-val="text.shadow"></span></label>
+              <label class="check"><input type="checkbox" data-bind="text.beatPulse" /> Pulso sutil no beat</label>
+            </section>
+
+            <section>
+              <h3>Marca d'água</h3>
+              <label class="check"><input type="checkbox" data-bind="logo.enabled" /> Mostrar logo do canal</label>
+              <button id="btnLoadLogo" class="block">Carregar PNG ou WEBP</button>
+              <button id="btnClearLogo" class="block ghost">Remover logo</button>
+              <p id="logoName" class="hint">Nenhuma marca d'água carregada.</p>
+              <label>Posição
+                <select data-bind="logo.corner">
+                  <option value="tl">Superior Esquerdo</option>
+                  <option value="tr">Superior Direito</option>
+                  <option value="bl">Inferior Esquerdo</option>
+                  <option value="br">Inferior Direito</option>
+                  <option value="custom">Personalizado (X / Y)</option>
+                </select>
+              </label>
+              <label>Posição X <input type="range" min="0.05" max="0.95" step="0.01" data-bind="logo.x" /><span data-val="logo.x"></span></label>
+              <label>Posição Y <input type="range" min="0.05" max="0.95" step="0.01" data-bind="logo.y" /><span data-val="logo.y"></span></label>
+              <label>Tamanho <input type="range" min="0.04" max="0.35" step="0.005" data-bind="logo.size" /><span data-val="logo.size"></span></label>
+              <label>Opacidade <input type="range" min="0.05" max="1" step="0.01" data-bind="logo.opacity" /><span data-val="logo.opacity"></span></label>
+            </section>
+          </div>
         </aside>
       </main>
 

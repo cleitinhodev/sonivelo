@@ -40,8 +40,20 @@ test('fitRect cover e contain preservam proporção', () => {
   assert.ok(contain.w <= 100 && contain.h <= 100);
 });
 
-test('há pelo menos 5 predefinições válidas', () => {
-  assert.ok(BUILTIN_PRESETS.length >= 5);
+test('há predefinições válidas, inclusive as vitrines 1.1', () => {
+  assert.ok(BUILTIN_PRESETS.length >= 10);
+  const names = BUILTIN_PRESETS.map((p) => p.name);
+  for (const required of [
+    'Trap Nation Multi-Camada',
+    'NCS Shockwave',
+    'Cyberpunk Glitch',
+    'Lo-Fi Minimal',
+    'Synthwave Retrô',
+    'Shorts Explosão 9:16',
+    'Neon Espelhado 4X',
+  ]) {
+    assert.ok(names.includes(required), required);
+  }
   for (const preset of BUILTIN_PRESETS) {
     const checked = validateSettings(preset.settings);
     assert.equal(checked.ok, true, `${preset.name}: ${checked.errors.join(', ')}`);
@@ -62,6 +74,10 @@ test('projeto JSON faz round-trip', () => {
   assert.equal(loaded.meta.audioPath, 'faixa.wav');
   const parsed = parseProject(serializeProject(applyPreset('shorts-vibrante')));
   assert.equal(parsed.settings.aspect, '9:16');
+  const trap = applyPreset('trap-multilayer');
+  assert.equal(trap.spectrum.style, 'smoothArea');
+  assert.equal(trap.spectrum.echo.layers, 3);
+  assert.equal(trap.spectrum.mirror, 'bilateral');
 });
 
 test('preview e resoluções cobrem 16:9, 9:16 e 1:1', () => {

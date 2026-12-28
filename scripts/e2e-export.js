@@ -26,7 +26,7 @@ const child = spawn(
 );
 
 const started = Date.now();
-const timeoutMs = 180000;
+const timeoutMs = 240000;
 
 function ffprobe(filePath) {
   const probe = spawnSync('ffprobe', ['-v', 'quiet', '-print_format', 'json', '-show_streams', '-show_format', filePath], {

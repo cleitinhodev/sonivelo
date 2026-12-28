@@ -1,6 +1,17 @@
 import { spectrumColor, hexToRgb, rgba, lerpColor } from './color.js';
 import { ParticleField } from './particles.js';
 import { clipShape, fitRect, traceShape, clamp, smoothPulse } from './shapes.js';
+import { fontFamilyFor } from './fonts.js';
+import {
+  applyMirror,
+  reactionLevel,
+  shouldMirrorVertically,
+  PeakCaps,
+  EchoHistory,
+  ShockwaveField,
+  hash01,
+  formatClock,
+} from './spectrum-fx.js';
 
 function mediaSize(media) {
   if (!media) return { w: 0, h: 0 };
@@ -29,9 +40,38 @@ function roundedBar(ctx, x, y, w, h, r) {
   }
 }
 
+function barAngle(i, count) {
+  // Barras circulares são desenhadas no eixo +Y e depois rotacionadas; +π coloca i = 0 no topo.
+  return (i / count) * Math.PI * 2 + Math.PI;
+}
+
+function polarAngle(i, count) {
+  // Pontos em coordenadas polares: i = 0 no topo, crescimento horário.
+  return (i / count) * Math.PI * 2 - Math.PI / 2;
+}
+
+function smoothClosedPath(ctx, points) {
+  const n = points.length;
+  if (n < 3) return;
+  const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  const start = mid(points[n - 1], points[0]);
+  ctx.beginPath();
+  ctx.moveTo(start.x, start.y);
+  for (let i = 0; i < n; i++) {
+    const p = points[i];
+    const next = points[(i + 1) % n];
+    const m = mid(p, next);
+    ctx.quadraticCurveTo(p.x, p.y, m.x, m.y);
+  }
+  ctx.closePath();
+}
+
 export class VisualizerEngine {
   constructor() {
     this.particles = new ParticleField();
+    this.peaks = new PeakCaps();
+    this.echo = new EchoHistory();
+    this.shockwaves = new ShockwaveField();
     this.centerPulse = 0;
     this.bgPulse = 0;
     this.spectrumRotation = 0;
@@ -39,24 +79,30 @@ export class VisualizerEngine {
     this.shakeX = 0;
     this.shakeY = 0;
     this.offscreen = null;
+    this.fxCanvas = null;
+  }
+
+  ensureCanvas(slot, width, height) {
+    const current = this[slot];
+    if (typeof OffscreenCanvas !== 'undefined') {
+      if (!current || current.width !== width || current.height !== height) {
+        this[slot] = new OffscreenCanvas(width, height);
+      }
+      return this[slot];
+    }
+    if (typeof document !== 'undefined') {
+      if (!current || current.width !== width || current.height !== height) {
+        this[slot] = document.createElement('canvas');
+        this[slot].width = width;
+        this[slot].height = height;
+      }
+      return this[slot];
+    }
+    return null;
   }
 
   ensureOffscreen(width, height) {
-    if (typeof OffscreenCanvas !== 'undefined') {
-      if (!this.offscreen || this.offscreen.width !== width || this.offscreen.height !== height) {
-        this.offscreen = new OffscreenCanvas(width, height);
-      }
-      return this.offscreen;
-    }
-    if (typeof document !== 'undefined') {
-      if (!this.offscreen || this.offscreen.width !== width || this.offscreen.height !== height) {
-        this.offscreen = document.createElement('canvas');
-        this.offscreen.width = width;
-        this.offscreen.height = height;
-      }
-      return this.offscreen;
-    }
-    return null;
+    return this.ensureCanvas('offscreen', width, height);
   }
 
   resetMotion() {
@@ -64,42 +110,58 @@ export class VisualizerEngine {
     this.bgPulse = 0;
     this.spectrumRotation = 0;
     this.centerRotation = 0;
+    this.particles.reset();
+    this.peaks.reset();
+    this.echo.reset();
+    this.shockwaves.reset();
   }
 
-  render(ctx, settings, analysis, media, timeSec, dt) {
+  render(ctx, settings, analysis, media, timeSec, dt, playback = {}) {
     const canvas = ctx.canvas;
     const width = canvas.width;
     const height = canvas.height;
     const minSide = Math.min(width, height);
     this.particles.resize(width, height);
 
-    const beat = analysis?.beat || 0;
-    this.bgPulse = smoothPulse(this.bgPulse, beat, 0.55);
-    this.centerPulse = smoothPulse(this.centerPulse, beat, settings.center.pulseSmoothing);
-    this.spectrumRotation += (settings.spectrum.rotationSpeed * Math.PI) / 180 * dt;
-    this.centerRotation += (settings.center.rotationSpeed * Math.PI) / 180 * dt;
+    const reaction = reactionLevel(analysis, settings.reactionBand || 'bass');
+    this.bgPulse = smoothPulse(this.bgPulse, reaction, 0.55);
+    this.centerPulse = smoothPulse(this.centerPulse, reaction, settings.center.pulseSmoothing);
+    this.spectrumRotation += ((settings.spectrum.rotationSpeed * Math.PI) / 180) * dt;
+    this.centerRotation += ((settings.center.rotationSpeed * Math.PI) / 180) * dt;
 
     const shakeAmt = settings.background.beatShake * this.bgPulse * minSide * 0.012;
     this.shakeX = Math.sin(timeSec * 37.1) * shakeAmt;
     this.shakeY = Math.cos(timeSec * 29.7) * shakeAmt;
 
-    ctx.save();
-    ctx.clearRect(0, 0, width, height);
-    ctx.translate(this.shakeX, this.shakeY);
+    const scene = this.ensureCanvas('fxCanvas', width, height);
+    const sctx = scene ? scene.getContext('2d') : ctx;
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    sctx.clearRect(0, 0, width, height);
+    sctx.save();
+    sctx.translate(this.shakeX, this.shakeY);
 
-    this.drawBackground(ctx, settings, media?.background, width, height, minSide);
-    this.particles.update(dt, beat, settings.particles);
-    this.particles.draw(ctx, settings.particles, beat);
+    this.drawBackground(sctx, settings, media?.background, width, height, minSide, reaction);
+    this.particles.update(dt, reaction, settings.particles);
+    this.particles.draw(sctx, settings.particles, reaction);
 
     const cx = width / 2 + settings.center.offsetX * width;
     const cy = height / 2 + settings.center.offsetY * height;
-    this.drawSpectrum(ctx, settings, analysis, cx, cy, minSide, timeSec);
-    this.drawCenter(ctx, settings, media?.center, cx, cy, minSide);
-    this.drawText(ctx, settings, width, height, beat);
-    ctx.restore();
+    this.shockwaves.update(dt, reaction, settings.shockwave || { enabled: false }, minSide);
+    this.drawSpectrum(sctx, settings, analysis, cx, cy, minSide, timeSec, dt);
+    this.drawShockwaves(sctx, settings, cx, cy);
+    this.drawCenter(sctx, settings, media?.center, cx, cy, minSide);
+    this.drawProgress(sctx, settings, cx, cy, minSide, width, height, playback);
+    this.drawText(sctx, settings, width, height, reaction);
+    this.drawLogo(sctx, settings, media?.logo, width, height, minSide);
+    sctx.restore();
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    if (scene) ctx.drawImage(scene, 0, 0);
+    this.applyCameraFx(ctx, settings, width, height, minSide, reaction, timeSec);
   }
 
-  drawBackground(ctx, settings, background, width, height, minSide) {
+  drawBackground(ctx, settings, background, width, height, minSide, reaction) {
     const bg = settings.background;
     const zoom = 1 + bg.beatZoom * this.bgPulse;
     ctx.save();
@@ -139,10 +201,12 @@ export class VisualizerEngine {
     }
     ctx.restore();
 
-    if (bg.vignette > 0) {
+    const pulseVignette = (settings.camera?.vignettePulse || 0) * reaction;
+    const vignette = clamp((bg.vignette || 0) + pulseVignette, 0, 1);
+    if (vignette > 0) {
       const vg = ctx.createRadialGradient(width / 2, height / 2, minSide * 0.2, width / 2, height / 2, minSide * 0.78);
       vg.addColorStop(0, 'rgba(0,0,0,0)');
-      vg.addColorStop(1, `rgba(0,0,0,${clamp(bg.vignette, 0, 1)})`);
+      vg.addColorStop(1, `rgba(0,0,0,${vignette})`);
       ctx.fillStyle = vg;
       ctx.fillRect(0, 0, width, height);
     }
@@ -212,37 +276,80 @@ export class VisualizerEngine {
     return minH + clamp(value, 0, 1) * (maxH - minH);
   }
 
-  drawSpectrum(ctx, settings, analysis, cx, cy, minSide, timeSec) {
+  drawSpectrum(ctx, settings, analysis, cx, cy, minSide, timeSec, dt) {
     const spec = settings.spectrum;
-    const bars = analysis?.bars || new Float32Array(spec.barCount);
-    const count = Math.min(spec.barCount, bars.length || spec.barCount);
+    const raw = analysis?.bars || new Float32Array(spec.barCount);
+    const count = Math.min(spec.barCount, raw.length || spec.barCount);
+    const mirrored = applyMirror(raw, spec.mirror || 'none');
+    const bars = mirrored.subarray(0, count);
+    this.echo.push(bars);
+
+    const heights = new Float32Array(count);
+    for (let i = 0; i < count; i++) heights[i] = this.barHeight(bars[i] || 0, spec, minSide);
+    if (spec.peaks?.enabled) this.peaks.update(heights, dt, spec.peaks.gravity || 1.6);
+
     const inner = minSide * spec.innerRadius;
+    const echo = spec.echo || { layers: 0 };
+    const layers = clamp(Math.round(echo.layers || 0), 0, 3);
+
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(this.spectrumRotation);
 
-    switch (spec.style) {
+    for (let layer = layers; layer >= 1; layer--) {
+      const delayed = this.echo.delayed(echo.delay || 0.5, layer - 1) || bars;
+      const layerBars = delayed.subarray(0, count);
+      const colorKey = `color${layer}`;
+      const layerSpec = {
+        ...spec,
+        colorMode: 'solid',
+        colorA: echo[colorKey] || spec.colorA,
+        colorB: echo[colorKey] || spec.colorB,
+        glow: spec.glow * 0.85,
+      };
+      ctx.save();
+      ctx.globalAlpha = (echo.opacity || 0.4) * (1 - (layer - 1) * 0.16);
+      const layerInner = inner + layer * (echo.scale || 0.1) * minSide * 0.18;
+      this.drawSpectrumStyle(ctx, spec.style, layerBars, count, layerSpec, layerInner, minSide, timeSec, cx, cy, 1 + layer * (echo.scale || 0.1));
+      ctx.restore();
+    }
+
+    this.drawSpectrumStyle(ctx, spec.style, bars, count, spec, inner, minSide, timeSec, cx, cy, 1);
+    if (spec.peaks?.enabled) {
+      this.drawPeaks(ctx, spec, bars, count, inner, minSide, cx, cy);
+    }
+    ctx.restore();
+  }
+
+  drawSpectrumStyle(ctx, style, bars, count, spec, inner, minSide, timeSec, cx, cy, heightScale) {
+    const scaled = { ...spec, maxHeight: spec.maxHeight * heightScale, minHeight: spec.minHeight * Math.min(1.15, heightScale) };
+    switch (style) {
       case 'radialWave':
-        this.drawRadialWave(ctx, bars, count, spec, inner, minSide, timeSec);
+        this.drawRadialWave(ctx, bars, count, scaled, inner, minSide, timeSec);
+        break;
+      case 'smoothArea':
+        this.drawSmoothArea(ctx, bars, count, scaled, inner, minSide, timeSec);
         break;
       case 'mirroredBars':
-        this.drawMirroredBars(ctx, bars, count, spec, minSide, timeSec);
+        this.drawMirroredBars(ctx, bars, count, scaled, minSide, timeSec);
         break;
       case 'radialDots':
-        this.drawRadialDots(ctx, bars, count, spec, inner, minSide, timeSec);
+        this.drawRadialDots(ctx, bars, count, scaled, inner, minSide, timeSec);
         break;
       case 'linearBars':
-        this.drawLinearBars(ctx, bars, count, spec, minSide, timeSec, cx, cy);
+        this.drawLinearBars(ctx, bars, count, scaled, minSide, timeSec, cx, cy);
+        break;
+      case 'linearCentered':
+        this.drawLinearCentered(ctx, bars, count, scaled, minSide, timeSec, cx, cy);
         break;
       case 'dualRing':
-        this.drawDualRing(ctx, bars, count, spec, inner, minSide, timeSec);
+        this.drawDualRing(ctx, bars, count, scaled, inner, minSide, timeSec);
         break;
       case 'circularBars':
       default:
-        this.drawCircularBars(ctx, bars, count, spec, inner, minSide, timeSec);
+        this.drawCircularBars(ctx, bars, count, scaled, inner, minSide, timeSec);
         break;
     }
-    ctx.restore();
   }
 
   paintBar(ctx, spec, index, count, timeSec, draw) {
@@ -262,15 +369,17 @@ export class VisualizerEngine {
 
   drawCircularBars(ctx, bars, count, spec, inner, minSide, timeSec) {
     const thickness = spec.thickness * (minSide / 720);
+    const radial = spec.mirror === 'radial';
     for (let i = 0; i < count; i++) {
       const value = bars[i] || 0;
       const h = this.barHeight(value, spec, minSide);
-      const angle = (i / count) * Math.PI * 2;
+      const angle = barAngle(i, count);
       this.paintBar(ctx, spec, i, count, timeSec, (c, glowScale) => {
         c.save();
         c.rotate(angle);
         const tw = thickness * glowScale;
         roundedBar(c, -tw / 2, inner, tw, h, tw * spec.rounding);
+        if (radial) roundedBar(c, -tw / 2, inner - h, tw, h, tw * spec.rounding);
         c.restore();
       });
     }
@@ -285,7 +394,7 @@ export class VisualizerEngine {
     for (let i = 0; i < count; i++) {
       const value = bars[(i + Math.floor(count / 3)) % count] || 0;
       const h = this.barHeight(value, spec, minSide) * 0.62;
-      const angle = (i / count) * Math.PI * 2;
+      const angle = barAngle(i, count);
       const color = spectrumColor(spec.colorMode, count - 1 - i, count, timeSec, spec.colorB, spec.colorA);
       ctx.save();
       ctx.rotate(angle);
@@ -297,18 +406,24 @@ export class VisualizerEngine {
     ctx.restore();
   }
 
-  drawRadialWave(ctx, bars, count, spec, inner, minSide, timeSec) {
-    ctx.beginPath();
-    for (let i = 0; i <= count; i++) {
-      const idx = i % count;
-      const h = this.barHeight(bars[idx] || 0, spec, minSide);
-      const angle = (idx / count) * Math.PI * 2;
-      const r = inner + h;
-      const x = Math.cos(angle) * r;
-      const y = Math.sin(angle) * r;
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
+  wavePoints(bars, count, spec, inner, minSide, inward = false) {
+    const points = [];
+    for (let i = 0; i < count; i++) {
+      const h = this.barHeight(bars[i] || 0, spec, minSide);
+      const angle = polarAngle(i, count);
+      const r = inward ? Math.max(4, inner - h * 0.72) : inner + h;
+      points.push({ x: Math.cos(angle) * r, y: Math.sin(angle) * r, h, angle, r });
     }
+    return points;
+  }
+
+  drawRadialWave(ctx, bars, count, spec, inner, minSide, timeSec) {
+    const points = this.wavePoints(bars, count, spec, inner, minSide, false);
+    ctx.beginPath();
+    points.forEach((p, i) => {
+      if (i === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    });
     ctx.closePath();
     const color = spectrumColor(spec.colorMode, 0, count, timeSec, spec.colorA, spec.colorB);
     if (spec.glow > 0) {
@@ -327,6 +442,46 @@ export class VisualizerEngine {
     ctx.fillStyle = rgba(color, 1);
     ctx.fill();
     ctx.globalAlpha = 1;
+
+    if (spec.mirror === 'radial') {
+      const innerPts = this.wavePoints(bars, count, spec, inner, minSide, true);
+      ctx.beginPath();
+      innerPts.forEach((p, i) => {
+        if (i === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      });
+      ctx.closePath();
+      ctx.strokeStyle = rgba(color, 0.8);
+      ctx.stroke();
+    }
+  }
+
+  drawSmoothArea(ctx, bars, count, spec, inner, minSide, timeSec) {
+    const points = this.wavePoints(bars, count, spec, inner, minSide, false);
+    const color = spectrumColor(spec.colorMode, 0, count, timeSec, spec.colorA, spec.colorB);
+    smoothClosedPath(ctx, points);
+    if (spec.glow > 0) {
+      ctx.save();
+      ctx.shadowColor = rgba(color, 0.95);
+      ctx.shadowBlur = 18 * spec.glow;
+      ctx.fillStyle = rgba(color, 0.28);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.fillStyle = rgba(color, 0.34);
+    ctx.fill();
+    ctx.strokeStyle = rgba(color, 0.95);
+    ctx.lineWidth = Math.max(1.5, spec.thickness * (minSide / 720) * 0.55);
+    ctx.stroke();
+
+    if (spec.mirror === 'radial') {
+      const innerPts = this.wavePoints(bars, count, spec, inner, minSide, true);
+      smoothClosedPath(ctx, innerPts);
+      ctx.fillStyle = rgba(color, 0.18);
+      ctx.fill();
+      ctx.strokeStyle = rgba(color, 0.75);
+      ctx.stroke();
+    }
   }
 
   drawMirroredBars(ctx, bars, count, spec, minSide, timeSec) {
@@ -347,9 +502,10 @@ export class VisualizerEngine {
   }
 
   drawRadialDots(ctx, bars, count, spec, inner, minSide, timeSec) {
+    const radial = spec.mirror === 'radial';
     for (let i = 0; i < count; i++) {
       const h = this.barHeight(bars[i] || 0, spec, minSide);
-      const angle = (i / count) * Math.PI * 2;
+      const angle = polarAngle(i, count);
       const r = inner + h;
       const x = Math.cos(angle) * r;
       const y = Math.sin(angle) * r;
@@ -358,12 +514,17 @@ export class VisualizerEngine {
         c.beginPath();
         c.arc(x, y, radius * glowScale, 0, Math.PI * 2);
         c.fill();
+        if (radial) {
+          const ir = Math.max(4, inner - h * 0.72);
+          c.beginPath();
+          c.arc(Math.cos(angle) * ir, Math.sin(angle) * ir, radius * glowScale * 0.85, 0, Math.PI * 2);
+          c.fill();
+        }
       });
     }
   }
 
   drawLinearBars(ctx, bars, count, spec, minSide, timeSec, cx, cy) {
-    // Desfaz a translação do centro para ancorar as barras na base do quadro.
     ctx.save();
     ctx.rotate(-this.spectrumRotation);
     ctx.translate(-cx, -cy);
@@ -372,13 +533,179 @@ export class VisualizerEngine {
     const height = canvas.height;
     const thickness = Math.max(2, (width / count) * 0.62);
     const gap = width / count;
+    const verticalMirror = shouldMirrorVertically(spec.style, spec.mirror);
+    const midY = height * 0.62;
     for (let i = 0; i < count; i++) {
       const h = this.barHeight(bars[i] || 0, spec, minSide) * 1.35;
       const x = i * gap + (gap - thickness) / 2;
       this.paintBar(ctx, spec, i, count, timeSec, (c, glowScale) => {
         const tw = thickness * glowScale;
-        roundedBar(c, x, height - h - height * 0.04, tw, h, tw * spec.rounding);
+        if (verticalMirror) {
+          roundedBar(c, x, midY - h, tw, h, tw * spec.rounding);
+          roundedBar(c, x, midY, tw, h, tw * spec.rounding);
+        } else {
+          roundedBar(c, x, height - h - height * 0.04, tw, h, tw * spec.rounding);
+        }
       });
+    }
+    ctx.restore();
+  }
+
+  drawLinearCentered(ctx, bars, count, spec, minSide, timeSec, cx, cy) {
+    ctx.save();
+    ctx.rotate(-this.spectrumRotation);
+    ctx.translate(-cx, -cy);
+    const canvas = ctx.canvas;
+    const width = canvas.width;
+    const height = canvas.height;
+    const thickness = Math.max(2, (width / count) * 0.58);
+    const gap = width / count;
+    const midY = height * 0.5;
+    for (let i = 0; i < count; i++) {
+      const h = this.barHeight(bars[i] || 0, spec, minSide) * 1.15;
+      const x = i * gap + (gap - thickness) / 2;
+      this.paintBar(ctx, spec, i, count, timeSec, (c, glowScale) => {
+        const tw = thickness * glowScale;
+        roundedBar(c, x, midY - h, tw, h, tw * spec.rounding);
+        roundedBar(c, x, midY, tw, h, tw * spec.rounding);
+      });
+    }
+    ctx.restore();
+  }
+
+  drawPeaks(ctx, spec, bars, count, inner, minSide, cx, cy) {
+    const color = hexToRgb(spec.peaks.color || '#ffffff');
+    const size = Math.max(2.6, spec.thickness * (minSide / 720) * 0.95);
+    ctx.save();
+    ctx.fillStyle = rgba(color, 0.95);
+    ctx.shadowColor = rgba(color, 0.8);
+    ctx.shadowBlur = 8;
+    const style = spec.style;
+    if (style === 'linearBars' || style === 'linearCentered' || style === 'mirroredBars') {
+      ctx.rotate(-this.spectrumRotation);
+      ctx.translate(-cx, -cy);
+      const canvas = ctx.canvas;
+      const width = canvas.width;
+      const height = canvas.height;
+      if (style === 'mirroredBars') {
+        ctx.translate(cx, cy);
+        const thickness = spec.thickness * (minSide / 720);
+        const gap = thickness * 0.55;
+        const total = count * (thickness + gap);
+        const startX = -total / 2;
+        const baseY = minSide * 0.34;
+        for (let i = 0; i < count; i++) {
+          const h = this.peaks.values[i] || this.barHeight(bars[i] || 0, spec, minSide);
+          const x = startX + i * (thickness + gap) + thickness / 2;
+          ctx.beginPath();
+          ctx.arc(x, -baseY - h - size, size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(x, baseY + h + size, size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        const gap = width / count;
+        const midY = style === 'linearCentered' ? height * 0.5 : shouldMirrorVertically(style, spec.mirror) ? height * 0.62 : height - height * 0.04;
+        for (let i = 0; i < count; i++) {
+          const h = (this.peaks.values[i] || this.barHeight(bars[i] || 0, spec, minSide)) * (style === 'linearCentered' ? 1.15 : 1.35);
+          const x = i * gap + gap / 2;
+          ctx.beginPath();
+          ctx.arc(x, midY - h - size, size, 0, Math.PI * 2);
+          ctx.fill();
+          if (style === 'linearCentered' || shouldMirrorVertically(style, spec.mirror)) {
+            ctx.beginPath();
+            ctx.arc(x, midY + h + size, size, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+    } else {
+      for (let i = 0; i < count; i++) {
+        const h = this.peaks.values[i] || this.barHeight(bars[i] || 0, spec, minSide);
+        const angle = polarAngle(i, count);
+        const r = inner + h + size * 0.4;
+        ctx.beginPath();
+        ctx.arc(Math.cos(angle) * r, Math.sin(angle) * r, size, 0, Math.PI * 2);
+        ctx.fill();
+        if (spec.mirror === 'radial') {
+          const ir = Math.max(4, inner - h * 0.72 - size * 0.4);
+          ctx.beginPath();
+          ctx.arc(Math.cos(angle) * ir, Math.sin(angle) * ir, size * 0.85, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  drawShockwaves(ctx, settings, cx, cy) {
+    const sw = settings.shockwave;
+    if (!sw?.enabled || !this.shockwaves.waves.length) return;
+    const color = hexToRgb(sw.color || '#7af7ff');
+    ctx.save();
+    for (const wave of this.shockwaves.waves) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, wave.radius, 0, Math.PI * 2);
+      ctx.strokeStyle = rgba(color, clamp(wave.alpha, 0, 1));
+      ctx.lineWidth = sw.thickness || 3;
+      if (sw.glow > 0) {
+        ctx.shadowColor = rgba(color, 0.9);
+        ctx.shadowBlur = 16 * sw.glow;
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  drawProgress(ctx, settings, cx, cy, minSide, width, height, playback) {
+    const p = settings.progress;
+    if (!p || p.mode === 'off') return;
+    const duration = playback.duration || 0;
+    const current = playback.current || 0;
+    const ratio = duration > 0 ? clamp(current / duration, 0, 1) : 0;
+    const color = hexToRgb(p.color || '#6ce7ff');
+    ctx.save();
+    ctx.globalAlpha = p.opacity ?? 0.85;
+    ctx.strokeStyle = rgba(color, 1);
+    ctx.fillStyle = rgba(color, 1);
+    ctx.lineWidth = p.thickness || 4;
+    ctx.lineCap = 'round';
+
+    if (p.mode === 'bottom' || p.mode === 'top') {
+      const y = p.mode === 'top' ? height * 0.035 : height * 0.965;
+      const x0 = width * 0.08;
+      const x1 = width * 0.92;
+      ctx.globalAlpha = (p.opacity ?? 0.85) * 0.28;
+      ctx.beginPath();
+      ctx.moveTo(x0, y);
+      ctx.lineTo(x1, y);
+      ctx.stroke();
+      ctx.globalAlpha = p.opacity ?? 0.85;
+      ctx.beginPath();
+      ctx.moveTo(x0, y);
+      ctx.lineTo(x0 + (x1 - x0) * ratio, y);
+      ctx.stroke();
+      if (p.showTime) {
+        ctx.font = `600 ${Math.round(minSide * 0.028)}px "Segoe UI", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText(`${formatClock(current)} / ${formatClock(duration)}`, width / 2, y + (p.mode === 'top' ? minSide * 0.04 : -minSide * 0.02));
+      }
+    } else if (p.mode === 'arc') {
+      const radius = minSide * (settings.center.size + 0.055);
+      ctx.globalAlpha = (p.opacity ?? 0.85) * 0.25;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = p.opacity ?? 0.85;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, -Math.PI / 2, -Math.PI / 2 + ratio * Math.PI * 2);
+      ctx.stroke();
+      if (p.showTime) {
+        ctx.font = `600 ${Math.round(minSide * 0.026)}px "Segoe UI", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText(`${formatClock(current)} / ${formatClock(duration)}`, cx, cy + radius + minSide * 0.09);
+      }
     }
     ctx.restore();
   }
@@ -387,21 +714,129 @@ export class VisualizerEngine {
     const t = settings.text;
     if (!t.enabled) return;
     const pulse = t.beatPulse ? 1 + beat * 0.06 : 1;
-    const y = height * t.vertical;
+    const y = height * t.vertical + (t.offsetY || 0) * height;
+    const x = width / 2 + (t.offsetX || 0) * width;
+    const family = fontFamilyFor(t);
     ctx.save();
-    ctx.translate(width / 2, y);
+    ctx.translate(x, y);
     ctx.scale(pulse, pulse);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = t.color;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = `${t.letterSpacing || 0}px`;
     ctx.shadowColor = 'rgba(0,0,0,0.65)';
-    ctx.shadowBlur = 12;
-    ctx.font = `700 ${t.fontSize}px "Segoe UI", "Noto Sans", sans-serif`;
-    ctx.fillText(t.title || '', 0, 0);
-    ctx.font = `500 ${Math.round(t.fontSize * 0.52)}px "Segoe UI", "Noto Sans", sans-serif`;
-    ctx.globalAlpha = 0.86;
-    ctx.fillText(t.artist || '', 0, t.fontSize * 0.85);
+    ctx.shadowBlur = t.shadow ?? 12;
+    ctx.lineJoin = 'round';
+    ctx.miterLimit = 2;
+
+    const drawLine = (text, size, weight, yy, alpha) => {
+      ctx.font = `${weight} ${size}px ${family}`;
+      ctx.globalAlpha = alpha;
+      if ((t.stroke || 0) > 0) {
+        ctx.lineWidth = t.stroke;
+        ctx.strokeStyle = t.strokeColor || '#000000';
+        ctx.strokeText(text || '', 0, yy);
+      }
+      ctx.fillStyle = t.color;
+      ctx.fillText(text || '', 0, yy);
+    };
+
+    drawLine(t.title || '', t.fontSize, 700, 0, 1);
+    drawLine(t.artist || '', Math.round(t.fontSize * 0.52), 500, t.fontSize * 0.85, 0.86);
     ctx.restore();
+  }
+
+  drawLogo(ctx, settings, logoMedia, width, height, minSide) {
+    const logo = settings.logo;
+    if (!logo?.enabled) return;
+    const source = logoMedia?.drawable;
+    if (!source || !mediaSize(source).w) return;
+    const size = minSide * (logo.size || 0.12);
+    const { w, h } = mediaSize(source);
+    const aspect = w / Math.max(1, h);
+    const dw = aspect >= 1 ? size : size * aspect;
+    const dh = aspect >= 1 ? size / aspect : size;
+    const margin = minSide * 0.035;
+    let x = margin;
+    let y = margin;
+    if (logo.corner === 'tr') {
+      x = width - margin - dw;
+      y = margin;
+    } else if (logo.corner === 'bl') {
+      x = margin;
+      y = height - margin - dh;
+    } else if (logo.corner === 'br') {
+      x = width - margin - dw;
+      y = height - margin - dh;
+    } else if (logo.corner === 'custom') {
+      x = (logo.x || 0.9) * width - dw / 2;
+      y = (logo.y || 0.9) * height - dh / 2;
+    }
+    ctx.save();
+    ctx.globalAlpha = logo.opacity ?? 0.85;
+    ctx.drawImage(source, x, y, dw, dh);
+    ctx.restore();
+  }
+
+  applyCameraFx(ctx, settings, width, height, minSide, reaction, timeSec) {
+    const cam = settings.camera || {};
+    if ((cam.rgbSplit || 0) > 0) this.applyRgbSplit(ctx, width, height, cam.rgbSplit * (0.35 + reaction * 0.9));
+    if (cam.glitch) this.applyGlitch(ctx, width, height, cam.glitchIntensity || 0.35, timeSec, reaction);
+    if ((cam.flash || 0) > 0 && reaction > 0.08) {
+      const rgb = hexToRgb(cam.flashColor || '#ffffff');
+      ctx.save();
+      ctx.fillStyle = rgba(rgb, clamp(cam.flash * reaction * 0.45, 0, 0.55));
+      ctx.fillRect(0, 0, width, height);
+      ctx.restore();
+    }
+  }
+
+  applyRgbSplit(ctx, width, height, amount) {
+    const shift = Math.max(1, Math.round(amount * Math.min(width, height) * 0.014));
+    if (shift < 1) return;
+    const image = ctx.getImageData(0, 0, width, height);
+    const src = new Uint8ClampedArray(image.data);
+    const dst = image.data;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = (y * width + x) * 4;
+        const xr = Math.min(width - 1, Math.max(0, x - shift));
+        const xb = Math.min(width - 1, Math.max(0, x + shift));
+        dst[i] = src[(y * width + xr) * 4];
+        dst[i + 1] = src[i + 1];
+        dst[i + 2] = src[(y * width + xb) * 4 + 2];
+      }
+    }
+    ctx.putImageData(image, 0, 0);
+  }
+
+  applyGlitch(ctx, width, height, intensity, timeSec, reaction) {
+    ctx.save();
+    ctx.globalAlpha = 0.07 + intensity * 0.1;
+    ctx.fillStyle = '#000';
+    for (let y = 0; y < height; y += 3) ctx.fillRect(0, y, width, 1);
+    ctx.restore();
+
+    if (reaction < 0.32 && hash01(Math.floor(timeSec * 12)) < 0.72) return;
+    const slices = 2 + Math.floor(intensity * 7);
+    const image = ctx.getImageData(0, 0, width, height);
+    const src = new Uint8ClampedArray(image.data);
+    const frame = Math.floor(timeSec * 30);
+    for (let s = 0; s < slices; s++) {
+      const y0 = Math.floor(hash01(frame * 17 + s * 9) * height);
+      const h = 2 + Math.floor(hash01(frame * 13 + s * 5) * (8 + intensity * 18));
+      const dx = Math.round((hash01(frame * 11 + s * 3) - 0.5) * intensity * width * 0.08);
+      for (let y = y0; y < Math.min(height, y0 + h); y++) {
+        for (let x = 0; x < width; x++) {
+          const sx = Math.min(width - 1, Math.max(0, x - dx));
+          const di = (y * width + x) * 4;
+          const si = (y * width + sx) * 4;
+          image.data[di] = src[si];
+          image.data[di + 1] = src[si + 1];
+          image.data[di + 2] = src[si + 2];
+        }
+      }
+    }
+    ctx.putImageData(image, 0, 0);
   }
 }
 
