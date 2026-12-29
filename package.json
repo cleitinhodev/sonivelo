@@ -12,7 +12,7 @@
   "scripts": {
     "start": "electron .",
     "dev": "electron .",
-    "test": "node scripts/fetch-win-ffmpeg.js && node --test tests/*.test.js",
+    "test": "node scripts/fetch-win-ffmpeg.js && node --test tests",
     "test:e2e": "node scripts/e2e-export.js",
     "fixtures": "node scripts/generate-fixtures.js",
     "fetch:ffmpeg-win": "node scripts/fetch-win-ffmpeg.js",

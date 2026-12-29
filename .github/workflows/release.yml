@@ -91,6 +91,9 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.0' }}
+          name: Sonivelo ${{ github.ref_type == 'tag' && github.ref_name || 'v1.0' }}
+          generate_release_notes: true
           files: release-assets/*
           fail_on_unmatched_files: true
         env:
