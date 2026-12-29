@@ -1,8 +1,11 @@
 {
-  "name": "visualizador-musical",
-  "version": "1.1.0",
-  "description": "Visualizador de áudio e música para desktop, no estilo NCS / Trap Nation.",
-  "author": "Visualizador Musical",
+  "name": "sonivelo",
+  "version": "1.0.0",
+  "productName": "Sonivelo",
+  "description": "Sonivelo — visualizador de áudio e música para desktop, por CleitinhoDEV.",
+  "author": "CleitinhoDEV",
+  "homepage": "https://www.bugzinho.com/",
+  "repository": "https://github.com/cleitinhodev/sonivelo",
   "license": "MIT",
   "main": "electron/main.cjs",
   "type": "module",
@@ -13,13 +16,14 @@
     "test:e2e": "node scripts/e2e-export.js",
     "fixtures": "node scripts/generate-fixtures.js",
     "fetch:ffmpeg-win": "node scripts/fetch-win-ffmpeg.js",
-    "build:win": "node scripts/fetch-win-ffmpeg.js && electron-builder --win zip --x64",
-    "build:linux": "electron-builder --linux AppImage --x64",
+    "build:win": "node scripts/fetch-win-ffmpeg.js && electron-builder --win --x64 --publish never",
+    "build:linux": "electron-builder --linux --x64 --publish never",
+    "build:mac": "electron-builder --mac --publish never",
     "pack": "electron-builder --dir"
   },
   "build": {
-    "appId": "com.visualizador.musical",
-    "productName": "Visualizador Musical",
+    "appId": "com.cleitinhodev.sonivelo",
+    "productName": "Sonivelo",
     "compression": "maximum",
     "electronLanguages": [
       "en-US",
@@ -33,8 +37,6 @@
       "src/**/*",
       "assets/**/*",
       "package.json",
-      "!**/node_modules/ffmpeg-static/ffmpeg",
-      "!**/node_modules/ffmpeg-static/ffmpeg.exe",
       "!**/node_modules/ffmpeg-static/install.js",
       "!**/node_modules/ffmpeg-static/example.js",
       "!**/node_modules/ffmpeg-static/README.md",
@@ -48,14 +50,15 @@
     "asarUnpack": [
       "**/node_modules/ffmpeg-static/**"
     ],
-    "extraResources": [
-      {
-        "from": "vendor/ffmpeg/win32-x64/ffmpeg.exe",
-        "to": "ffmpeg/ffmpeg.exe"
-      }
-    ],
     "win": {
+      "icon": "assets/icon.ico",
       "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
         {
           "target": "zip",
           "arch": [
@@ -63,14 +66,58 @@
           ]
         }
       ],
-      "signAndEditExecutable": false,
-      "artifactName": "VisualizadorMusical-${version}-win-x64.${ext}"
+      "extraResources": [
+        {
+          "from": "vendor/ffmpeg/win32-x64/ffmpeg.exe",
+          "to": "ffmpeg/ffmpeg.exe"
+        }
+      ],
+      "artifactName": "Sonivelo-${version}-win-x64.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Sonivelo"
     },
     "linux": {
+      "icon": "assets/icon.png",
       "target": [
-        "AppImage"
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "tar.gz",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
-      "category": "AudioVideo"
+      "category": "AudioVideo",
+      "artifactName": "Sonivelo-${version}-linux-x64.${ext}"
+    },
+    "mac": {
+      "icon": "assets/icon.icns",
+      "category": "public.app-category.music",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "artifactName": "Sonivelo-${version}-mac-${arch}.${ext}"
     }
   },
   "devDependencies": {

@@ -2,6 +2,8 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('desktop', {
   ffmpegPath: () => ipcRenderer.invoke('app:ffmpegPath'),
+  getAppInfo: () => ipcRenderer.invoke('app:getInfo'),
+  openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
   openAudio: () => ipcRenderer.invoke('dialog:openAudio'),
   openMedia: () => ipcRenderer.invoke('dialog:openMedia'),
   openFont: () => ipcRenderer.invoke('dialog:openFont'),

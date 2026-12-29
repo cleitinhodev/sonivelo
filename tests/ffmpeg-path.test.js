@@ -83,7 +83,7 @@ test('no Windows o resolvedor ignora binário Linux sem extensão .exe', () => {
 });
 
 test('candidatos de app empacotado incluem resourcesPath e asar.unpacked', () => {
-  const resources = path.join('/opt', 'Visualizador', 'resources');
+  const resources = path.join('/opt', 'Sonivelo', 'resources');
   const candidates = collectCandidatePaths({
     platform: 'win32',
     resourcesPath: resources,
@@ -96,6 +96,71 @@ test('candidatos de app empacotado incluem resourcesPath e asar.unpacked', () =>
       path.join(resources, 'app.asar.unpacked', 'node_modules', 'ffmpeg-static', 'ffmpeg.exe')
     )
   );
+});
+
+test('app Linux empacotado resolve resources/ffmpeg/ffmpeg', () => {
+  const tmp = makeTempDir();
+  const resources = path.join(tmp, 'resources');
+  const bin = path.join(resources, 'ffmpeg', 'ffmpeg');
+  fs.mkdirSync(path.dirname(bin), { recursive: true });
+  fs.writeFileSync(bin, 'ELF-fake');
+
+  const resolved = resolveFfmpegPath({
+    platform: 'linux',
+    resourcesPath: resources,
+    dirname: path.join(resources, 'app.asar', 'electron'),
+    ffmpegStaticPath: path.join(resources, 'app.asar', 'node_modules', 'ffmpeg-static', 'ffmpeg'),
+  });
+  assert.equal(resolved, bin);
+});
+
+test('app Linux empacotado resolve ffmpeg em app.asar.unpacked', () => {
+  const tmp = makeTempDir();
+  const resources = path.join(tmp, 'resources');
+  const bin = path.join(resources, 'app.asar.unpacked', 'node_modules', 'ffmpeg-static', 'ffmpeg');
+  fs.mkdirSync(path.dirname(bin), { recursive: true });
+  fs.writeFileSync(bin, 'ELF-fake');
+
+  const resolved = resolveFfmpegPath({
+    platform: 'linux',
+    resourcesPath: resources,
+    dirname: path.join(resources, 'app.asar', 'electron'),
+    ffmpegStaticPath: path.join(resources, 'app.asar', 'node_modules', 'ffmpeg-static', 'ffmpeg'),
+  });
+  assert.equal(resolved, bin);
+});
+
+test('app macOS empacotado resolve ffmpeg em app.asar.unpacked', () => {
+  const tmp = makeTempDir();
+  const resources = path.join(tmp, 'resources');
+  const bin = path.join(resources, 'app.asar.unpacked', 'node_modules', 'ffmpeg-static', 'ffmpeg');
+  fs.mkdirSync(path.dirname(bin), { recursive: true });
+  fs.writeFileSync(bin, 'MACHO-fake');
+
+  const resolved = resolveFfmpegPath({
+    platform: 'darwin',
+    resourcesPath: resources,
+    dirname: path.join(resources, 'app.asar', 'electron'),
+    ffmpegStaticPath: path.join(resources, 'app.asar', 'node_modules', 'ffmpeg-static', 'ffmpeg'),
+  });
+  assert.equal(resolved, bin);
+});
+
+test('candidatos Linux e macOS incluem ffmpeg sem extensão .exe', () => {
+  const resources = path.join('/opt', 'Sonivelo', 'resources');
+  for (const platform of ['linux', 'darwin']) {
+    const candidates = collectCandidatePaths({
+      platform,
+      resourcesPath: resources,
+      dirname: path.join(resources, 'app.asar', 'electron'),
+      ffmpegStaticPath: path.join(resources, 'app.asar', 'node_modules', 'ffmpeg-static', 'ffmpeg'),
+    });
+    assert.ok(candidates.includes(path.join(resources, 'ffmpeg', 'ffmpeg')), platform);
+    assert.ok(
+      candidates.includes(path.join(resources, 'app.asar.unpacked', 'node_modules', 'ffmpeg-static', 'ffmpeg')),
+      platform
+    );
+  }
 });
 
 test('vendor/ffmpeg/win32-x64/ffmpeg.exe é um PE32+ do Windows, não um ELF Linux', () => {
@@ -115,8 +180,9 @@ test('vendor/ffmpeg/win32-x64/ffmpeg.exe é um PE32+ do Windows, não um ELF Lin
   assert.equal(header.toString('ascii'), 'MZ');
 
   const probe = spawnSync('file', [winFfmpeg], { encoding: 'utf8' });
-  assert.equal(probe.status, 0);
-  assert.match(probe.stdout, /PE32\+/);
-  assert.match(probe.stdout, /MS Windows/);
-  assert.doesNotMatch(probe.stdout, /ELF/);
+  if (probe.status === 0 && probe.stdout) {
+    assert.match(probe.stdout, /PE32\+/);
+    assert.match(probe.stdout, /MS Windows/);
+    assert.doesNotMatch(probe.stdout, /ELF/);
+  }
 });

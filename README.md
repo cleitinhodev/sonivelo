@@ -1,35 +1,75 @@
-# Visualizador Musical
+<p align="center">
+  <img src="assets/icon.png" alt="Logo do Sonivelo" width="160" />
+</p>
 
-Aplicativo desktop em Electron para criar vídeos de música no estilo **NCS / Trap Nation**. O preview em tempo real usa a Web Audio API e um motor de canvas; a exportação analisa o áudio quadro a quadro e envia os frames ao FFmpeg embutido (`ffmpeg-static`), sem instalação manual no Windows ou no Linux.
+<h1 align="center">Sonivelo</h1>
+
+<p align="center">
+  Visualizador de áudio e música para desktop, no estilo NCS / Trap Nation.<br />
+  Criado por <strong>CleitinhoDEV</strong>
+</p>
+
+<p align="center">
+  <img alt="Versão 1.0.0" src="https://img.shields.io/badge/vers%C3%A3o-1.0.0-8B2BFF" />
+  <img alt="Electron" src="https://img.shields.io/badge/Electron-33-5B5BFF" />
+  <img alt="Windows" src="https://img.shields.io/badge/Windows-x64-22C8FF" />
+  <img alt="Linux" src="https://img.shields.io/badge/Linux-x64-22C8FF" />
+  <img alt="macOS" src="https://img.shields.io/badge/macOS-x64%20%7C%20arm64-7C3AED" />
+</p>
+
+<p align="center">
+  <a href="https://github.com/cleitinhodev/sonivelo">GitHub</a> ·
+  <a href="https://www.bugzinho.com/">Site</a> ·
+  <a href="https://www.bugzinho.com/donate">Apoiar / Donate</a>
+</p>
+
+## Capturas de tela
+
+<p align="center">
+  <img src="docs/screenshots/sonivelo-16x9.png" alt="Sonivelo em 16:9" width="820" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/sonivelo-9x16.png" alt="Sonivelo em 9:16" width="320" />
+  <img src="docs/screenshots/sonivelo-sobre.png" alt="Sobre o Sonivelo" width="480" />
+</p>
+
+## Sobre
+
+O **Sonivelo** é um aplicativo desktop em Electron para montar vídeos musicais com espectro reativo, elemento central, texto, marca d'água e exportação MP4. O preview ao vivo usa a Web Audio API; a exportação analisa o áudio quadro a quadro e envia os frames ao FFmpeg embutido.
+
+Repositório oficial: [https://github.com/cleitinhodev/sonivelo](https://github.com/cleitinhodev/sonivelo)
 
 ## Recursos
 
 - Upload de áudio `.mp3`, `.wav`, `.ogg`, `.flac` e `.m4a`
-- Preview ao vivo com `AnalyserNode` e exportação offline determinística (FFT por quadro)
+- Preview ao vivo com `AnalyserNode` e exportação offline determinística
 - Fundo com imagem, GIF ou vídeo em loop, ou degradê personalizado
-- Controles de enquadramento, desfoque, brilho, saturação, vinheta, zoom e tremor no beat
-- Partículas avançadas: círculos, faíscas, estrelas, quadrados e anéis, com explosão 360°, subida, queda, flutuação ou órbita
-- Elemento central com máscaras: Círculo, Quadrado Arredondado, Hexágono, Losango, Estrela e Livre
-- Estilos de espectro: Barras Circulares, Onda Circular, Área Suave Circular, Barras Espelhadas, Pontos, Barras Lineares, Barras Lineares Centrais e Anel Duplo
-- Espelhamento independente: sem espelho, simétrico, radial (dentro + fora) e 4 quadrantes
-- Camadas / eco (até 3), pontas flutuantes e ondas de choque no beat
-- Faixa de reação: graves, médios, agudos ou geral
-- Efeitos de câmera: aberração cromática, flash, glitch/VHS sutil e vinheta pulsante
-- Barra de progresso e timer `MM:SS / MM:SS`
-- Texto com fontes integradas ou arquivo `.ttf` / `.otf` / `.woff2`, contorno, sombra e posição
-- Marca d'água PNG/WEBP em qualquer canto ou posição livre
-- Predefinições de vitrine, incluindo Trap Nation Multi-Camada, NCS Shockwave, Cyberpunk Glitch, Lo-Fi Minimal, Synthwave Retrô, Shorts Explosão 9:16 e Neon Espelhado 4X
-- Salvar e abrir projetos em JSON, com compatibilidade com arquivos da versão 1.0
-- Exportação MP4 para YouTube (16:9), Shorts/Reels (9:16) e quadrado (1:1), em 30 ou 60 FPS
+- Partículas avançadas: círculos, faíscas, estrelas, quadrados e anéis
+- Elemento central com máscaras: círculo, quadrado arredondado, hexágono, losango, estrela e livre
+- Estilos de espectro, espelhamento, camadas de eco, pontas flutuantes e ondas de choque
+- Faixa de reação, efeitos de câmera, barra de progresso e timer
+- Texto com fontes integradas ou arquivo `.ttf` / `.otf` / `.woff2`
+- Marca d'água PNG/WEBP
+- Predefinições de vitrine e projetos JSON compatíveis com versões anteriores
+- Interface em português, tema neon Sonivelo e opção para desligar as animações
+- Exportação MP4 para YouTube (16:9), Shorts/Reels (9:16) e quadrado (1:1)
 
-## Requisitos
+## Download
 
-- Node.js 18 ou superior
-- Windows 10/11 ou Linux com ambiente gráfico
+Os instaladores e pacotes oficiais ficam em [GitHub Releases](https://github.com/cleitinhodev/sonivelo/releases):
 
-O FFmpeg já vem com a dependência `ffmpeg-static`. Não é necessário instalar o FFmpeg no sistema para usar o aplicativo.
+| Sistema | Arquivos |
+| --- | --- |
+| Windows x64 | instalador NSIS (`.exe`) e `.zip` |
+| Linux x64 | `AppImage` e `.tar.gz` |
+| macOS x64 e arm64 | `.dmg` e `.zip` |
 
-## Instalação
+Não é necessário instalar Node.js nem FFmpeg para usar os pacotes prontos. O FFmpeg correspondente a cada sistema vai dentro do aplicativo.
+
+## Executar a partir do código
+
+Requisitos: Node.js 20 ou superior e um ambiente gráfico.
 
 ```bash
 npm install
@@ -47,16 +87,27 @@ npm start
 
 1. Clique em **Carregar áudio** ou em **Usar faixa de demonstração**.
 2. Escolha a proporção do preview: **16:9**, **9:16** ou **1:1**.
-3. Ajuste a cena no painel esquerdo (seções recolhíveis) e o visual nas abas **Centro**, **Espectro**, **Efeitos** e **Texto & Logo**. Os painéis podem ser recolhidos.
-4. Use a barra inferior para reproduzir, pausar, buscar na linha do tempo e controlar o volume.
-5. Troque o visual com as predefinições ou salve o projeto em JSON.
-6. Clique em **Exportar vídeo**, escolha resolução, FPS, qualidade e o intervalo (faixa inteira ou clipe de prévia).
+3. Ajuste a cena no painel esquerdo e o visual nas abas **Centro**, **Espectro**, **Efeitos** e **Texto & Logo**.
+4. Use a barra inferior para reproduzir, pausar, buscar e controlar o volume.
+5. Abra **Configurações** (⚙) para ligar ou desligar as animações neon da interface.
+6. Clique no coração para ver **Sobre o Sonivelo**, a versão e os links oficiais.
+7. Clique em **Exportar vídeo**, escolha resolução, FPS, qualidade e o intervalo.
 
-A exportação renderiza cada quadro com análise FFT determinística, canaliza os pixels para o FFmpeg (`libx264`, `yuv420p`, `aac`, `-movflags +faststart`) e gera um `.mp4` pronto para upload. O botão **Cancelar** encerra o FFmpeg com segurança.
+Atalho: `Espaço` reproduz ou pausa.
 
-## Atalhos
+## Build a partir do código
 
-- `Espaço`: reproduzir / pausar
+```bash
+npm ci
+npm test
+npm run build:win
+npm run build:linux
+npm run build:mac
+```
+
+Os pacotes saem em `dist/`. O workflow `.github/workflows/release.yml` gera os builds de Windows, Linux e macOS quando uma tag `v*` é enviada.
+
+No Windows, o resolvedor procura `resources/ffmpeg/ffmpeg.exe` e também `app.asar.unpacked`. No Linux e no macOS, o binário nativo vem de `ffmpeg-static` descompactado do asar.
 
 ## Testes
 
@@ -65,41 +116,27 @@ npm test
 npm run test:e2e
 ```
 
-`npm test` cobre o motor de FFT/espectro, a matemática das formas e predefinições, e o pipeline de exportação FFmpeg.
+`npm test` cobre FFT, formas, predefinições, ícones, About, tema neon, resolução do FFmpeg e o pipeline de exportação.
 
 `npm run test:e2e` abre o Electron, exporta clipes 16:9 e 9:16 e confere codec, resolução e duração com `ffprobe`.
 
-## Build para Windows
+## Estrutura do projeto
 
-```bash
-npm run build:win
-```
+- `electron/`: janela, diálogos, IPC e FFmpeg
+- `src/`: interface do estúdio, motor de canvas e exportação
+- `assets/`: ícones oficiais, arte e faixa de demonstração
+- `docs/screenshots/`: capturas usadas neste README
+- `scripts/`: fixtures, FFmpeg do Windows e testes E2E
+- `.github/workflows/release.yml`: release multiplataforma
 
-O script baixa o `ffmpeg.exe` oficial do Windows x64 e o `electron-builder` gera um `.zip` portátil em `dist/`. Extraia o zip e execute `Visualizador Musical.exe`. Não é necessário instalar Node.js nem FFmpeg.
+## Links
 
-O FFmpeg do Windows fica em `resources/ffmpeg/ffmpeg.exe`. No aplicativo empacotado, o resolvedor também procura `resources/app.asar.unpacked`.
+- Projeto: [https://github.com/cleitinhodev/sonivelo](https://github.com/cleitinhodev/sonivelo)
+- Site: [https://www.bugzinho.com/](https://www.bugzinho.com/)
+- Apoiar / Donate: [https://www.bugzinho.com/donate](https://www.bugzinho.com/donate)
 
-Build Linux (AppImage):
+## Créditos
 
-```bash
-npm run build:linux
-```
+**Sonivelo** foi criado por **CleitinhoDEV**.
 
-## Arquitetura
-
-- `electron/main.cjs`: janela, diálogos e IPC
-- `electron/preload.cjs`: ponte segura com `contextIsolation: true`
-- `electron/ffmpeg-service.cjs`: decodificação de áudio/GIF e sessão de exportação
-- `src/js/engine/`: FFT, analisador, formas, partículas, predefinições e renderizador
-- `src/js/export/exporter.js`: linha do tempo offline e envio de quadros
-- `src/js/app.js`: interface do estúdio
-
-## Formatos de exportação
-
-| Destino | Resolução |
-| --- | --- |
-| YouTube Horizontal | 1920×1080 e 1280×720 |
-| YouTube Shorts / Reels | 1080×1920 e 720×1280 |
-| Quadrado | 1080×1080 |
-
-Qualidade: **Alta**, **Média** ou **Rápida**.
+Licença MIT.

@@ -48,6 +48,12 @@ const timer = setInterval(() => {
       process.exit(1);
     }
   }
+  const docsDir = path.join(root, 'docs', 'screenshots');
+  fs.mkdirSync(docsDir, { recursive: true });
+  for (const name of ['sonivelo-16x9.png', 'sonivelo-9x16.png', 'sonivelo-sobre.png']) {
+    const src = path.join(outDir, name);
+    if (fs.existsSync(src)) fs.copyFileSync(src, path.join(docsDir, name));
+  }
   console.log(JSON.stringify(result, null, 2));
   process.exit(0);
 }, 400);

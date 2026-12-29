@@ -19,6 +19,14 @@ import {
   mimeForPath,
 } from './media.js';
 import { VideoExporter, formatDuration } from './export/exporter.js';
+import {
+  ABOUT_LINKS,
+  applyNeonPreference,
+  formatVersionLabel,
+  isSafeExternalUrl,
+  readNeonPreference,
+  writeNeonPreference,
+} from './branding.js';
 
 const canvas = document.getElementById('previewCanvas');
 const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -505,6 +513,49 @@ function setupPresetsAndProject() {
   });
 }
 
+function setupChrome() {
+  const neonEnabled = readNeonPreference(window.localStorage);
+  applyNeonPreference(document, neonEnabled);
+  $('neonToggle').checked = neonEnabled;
+
+  $('btnSettings').addEventListener('click', () => {
+    $('settingsModal').hidden = false;
+  });
+  $('btnCloseSettings').addEventListener('click', () => {
+    $('settingsModal').hidden = true;
+  });
+  $('neonToggle').addEventListener('change', () => {
+    const enabled = $('neonToggle').checked;
+    writeNeonPreference(window.localStorage, enabled);
+    applyNeonPreference(document, enabled);
+  });
+
+  $('btnAbout').addEventListener('click', async () => {
+    $('aboutModal').hidden = false;
+    try {
+      const info = await window.desktop.getAppInfo();
+      $('aboutVersion').textContent = formatVersionLabel(info.version);
+      $('brandVersion').textContent = formatVersionLabel(info.version);
+    } catch (_) {
+      $('aboutVersion').textContent = formatVersionLabel('1.0.0');
+    }
+  });
+  $('btnCloseAbout').addEventListener('click', () => {
+    $('aboutModal').hidden = true;
+  });
+  document.querySelectorAll('.about-link').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const url = btn.getAttribute('data-external');
+      if (!isSafeExternalUrl(url)) return;
+      await window.desktop.openExternal(url);
+    });
+  });
+
+  window.desktop.getAppInfo?.().then((info) => {
+    if (info?.version) $('brandVersion').textContent = formatVersionLabel(info.version);
+  }).catch(() => {});
+}
+
 function setupExport() {
   const modal = $('exportModal');
   $('btnExport').addEventListener('click', () => {
@@ -639,13 +690,13 @@ async function runCapture() {
     } catch (_) {}
 
     const shots = [
-      { preset: 'trap-multilayer', aspect: '16:9', file: 'preview_16x9_trap_multilayer.png', ui: 'ui_16x9_trap_multilayer.png', wait: 1400 },
-      { preset: 'ncs-shockwave', aspect: '16:9', file: 'preview_16x9_ncs_shockwave.png', wait: 1200 },
-      { preset: 'shorts-explosao', aspect: '9:16', file: 'preview_9x16_shorts_explosao.png', ui: 'ui_9x16_shorts_explosao.png', wait: 1400 },
-      { preset: 'neon-quad', aspect: '16:9', file: 'preview_16x9_neon_quad.png', wait: 1100 },
+      { preset: 'trap-multilayer', aspect: '16:9', ui: 'sonivelo-16x9.png', wait: 1400 },
+      { preset: 'shorts-explosao', aspect: '9:16', ui: 'sonivelo-9x16.png', wait: 1400 },
     ];
     const files = [];
     for (const shot of shots) {
+      $('aboutModal').hidden = true;
+      $('settingsModal').hidden = true;
       state.settings = applyPreset(shot.preset);
       state.settings.aspect = shot.aspect;
       $('presetSelect').value = shot.preset;
@@ -658,17 +709,17 @@ async function runCapture() {
       });
       engine.resetMotion();
       await new Promise((r) => setTimeout(r, shot.wait));
-      const dataUrl = canvas.toDataURL('image/png');
-      const dest = `${outDir}/${shot.file}`;
-      await window.desktop.writeBinary(dest, dataUrl);
-      files.push(dest);
-      if (shot.ui) {
-        const png = await window.desktop.capturePage();
-        const uiDest = `${outDir}/${shot.ui}`;
-        await window.desktop.writeBuffer(uiDest, png);
-        files.push(uiDest);
-      }
+      const png = await window.desktop.capturePage();
+      const uiDest = `${outDir}/${shot.ui}`;
+      await window.desktop.writeBuffer(uiDest, png);
+      files.push(uiDest);
     }
+    $('btnAbout').click();
+    await new Promise((r) => setTimeout(r, 500));
+    const aboutPng = await window.desktop.capturePage();
+    const aboutDest = `${outDir}/sonivelo-sobre.png`;
+    await window.desktop.writeBuffer(aboutDest, aboutPng);
+    files.push(aboutDest);
     await window.desktop.writeE2EResult(resultPath, { ok: true, files });
   } catch (err) {
     await window.desktop.writeE2EResult(resultPath, { ok: false, error: err.message || String(err) });
@@ -687,6 +738,7 @@ async function boot() {
   setupAspect();
   setupFiles();
   setupPresetsAndProject();
+  setupChrome();
   setupExport();
   await resetCenter();
   state.settings = applyPreset('trap-multilayer');
@@ -720,6 +772,7 @@ async function boot() {
 window.__visualizerApp = {
   state,
   engine,
+  aboutLinks: ABOUT_LINKS,
   loadAudioPath,
   loadDemoAudio,
   setBackground,

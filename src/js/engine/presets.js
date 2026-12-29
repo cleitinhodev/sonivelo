@@ -427,7 +427,7 @@ export function validateSettings(settings) {
 export function serializeProject(settings, meta = {}) {
   const checked = validateSettings(settings);
   return {
-    type: 'visualizador-musical-project',
+    type: 'sonivelo-project',
     version: 2,
     savedAt: new Date().toISOString(),
     meta,
@@ -437,7 +437,8 @@ export function serializeProject(settings, meta = {}) {
 
 export function parseProject(json) {
   const data = typeof json === 'string' ? JSON.parse(json) : json;
-  if (!data || (data.type && data.type !== 'visualizador-musical-project' && !data.settings)) {
+  const knownTypes = new Set(['sonivelo-project', 'visualizador-musical-project']);
+  if (!data || (data.type && !knownTypes.has(data.type) && !data.settings)) {
     throw new Error('Arquivo de projeto inválido.');
   }
   const settings = data.settings || data;

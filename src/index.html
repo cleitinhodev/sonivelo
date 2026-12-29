@@ -7,17 +7,18 @@
       content="default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self';"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Visualizador Musical</title>
+    <title>Sonivelo</title>
+    <link rel="icon" href="../assets/favicon.png" type="image/png" />
     <link rel="stylesheet" href="./css/studio.css" />
   </head>
-  <body>
+  <body data-neon="on">
     <div id="app">
       <header class="topbar">
         <div class="brand">
-          <div class="logo-mark"></div>
+          <img class="logo-mark" src="../assets/icon-512.png" alt="Sonivelo" />
           <div>
-            <strong>Visualizador Musical</strong>
-            <span>Estúdio NCS / Trap Nation · 1.1.0</span>
+            <strong>Sonivelo</strong>
+            <span id="brandVersion">Versão 1.0.0</span>
           </div>
         </div>
         <div class="top-actions">
@@ -28,6 +29,12 @@
           <button id="btnSaveProject" class="ghost">Salvar projeto</button>
           <button id="btnLoadProject" class="ghost">Abrir projeto</button>
           <button id="btnExport" class="primary">Exportar vídeo</button>
+          <button id="btnSettings" class="icon-btn" title="Configurações" aria-label="Configurações">⚙</button>
+          <button id="btnAbout" class="icon-btn heart-btn" title="Sobre o Sonivelo" aria-label="Sobre o Sonivelo">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path fill="currentColor" d="M12 21s-6.7-4.35-9.33-8.1C.7 10.2 1.4 6.7 4.4 5.3 6.3 4.4 8.5 5 12 8.1 15.5 5 17.7 4.4 19.6 5.3c3 1.4 3.7 4.9 1.73 7.6C18.7 16.65 12 21 12 21z"/>
+            </svg>
+          </button>
         </div>
       </header>
 
@@ -396,6 +403,42 @@
         <div class="modal-foot">
           <button id="btnCancelExport" class="ghost" hidden>Cancelar</button>
           <button id="btnStartExport" class="primary">Iniciar exportação</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="settingsModal" class="modal" hidden>
+      <div class="modal-card settings-card">
+        <div class="modal-head">
+          <h2>Configurações</h2>
+          <button id="btnCloseSettings" class="icon-btn">✕</button>
+        </div>
+        <div class="modal-body">
+          <label class="check neon-toggle">
+            <input id="neonToggle" type="checkbox" checked />
+            Animações neon na interface
+          </label>
+          <p class="hint">Desative para reduzir brilhos e animações em computadores mais modestos. A preferência fica salva neste computador.</p>
+        </div>
+      </div>
+    </div>
+
+    <div id="aboutModal" class="modal" hidden>
+      <div class="modal-card about-card">
+        <div class="modal-head">
+          <h2>Sobre o Sonivelo</h2>
+          <button id="btnCloseAbout" class="icon-btn">✕</button>
+        </div>
+        <div class="modal-body about-body">
+          <img class="about-logo" src="../assets/icon-512.png" alt="Logo do Sonivelo" />
+          <strong class="about-title">Sonivelo</strong>
+          <p id="aboutVersion" class="hint">Versão 1.0.0</p>
+          <p>Criado por <strong>CleitinhoDEV</strong></p>
+          <div class="about-links">
+            <button class="ghost about-link" data-external="https://github.com/cleitinhodev/sonivelo">Projeto</button>
+            <button class="ghost about-link" data-external="https://www.bugzinho.com/">Site</button>
+            <button class="primary about-link" data-external="https://www.bugzinho.com/donate">Apoiar / Donate</button>
+          </div>
         </div>
       </div>
     </div>

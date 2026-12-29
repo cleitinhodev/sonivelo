@@ -12,14 +12,39 @@ const {
 const exportSession = new ExportSession();
 let mainWindow = null;
 
+function windowIconPath() {
+  const ico = path.join(__dirname, '..', 'assets', 'icon.ico');
+  const png = path.join(__dirname, '..', 'assets', 'icon.png');
+  return process.platform === 'win32' && fs.existsSync(ico) ? ico : png;
+}
+
+function readAppInfo() {
+  const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+  return {
+    name: pkg.productName || pkg.name || 'Sonivelo',
+    version: pkg.version || '1.0.0',
+    author: pkg.author || 'CleitinhoDEV',
+    homepage: pkg.homepage || 'https://www.bugzinho.com/',
+  };
+}
+
+function isSafeExternalUrl(url) {
+  try {
+    return new URL(String(url || '')).protocol === 'https:';
+  } catch (_) {
+    return false;
+  }
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1500,
     height: 940,
     minWidth: 1180,
     minHeight: 760,
-    backgroundColor: '#07090f',
-    title: 'Visualizador Musical',
+    backgroundColor: '#07060d',
+    title: 'Sonivelo',
+    icon: windowIconPath(),
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -49,6 +74,15 @@ function mediaFilters() {
 }
 
 ipcMain.handle('app:ffmpegPath', () => resolveFfmpegPath());
+ipcMain.handle('app:getInfo', () => readAppInfo());
+
+ipcMain.handle('shell:openExternal', async (_evt, url) => {
+  if (!isSafeExternalUrl(url)) {
+    throw new Error('Somente links https:// podem ser abertos.');
+  }
+  await shell.openExternal(url);
+  return true;
+});
 
 ipcMain.handle('dialog:openAudio', async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
@@ -89,7 +123,7 @@ ipcMain.handle('dialog:openLogo', async () => {
 ipcMain.handle('dialog:saveProject', async () => {
   const result = await dialog.showSaveDialog(mainWindow, {
     title: 'Salvar projeto',
-    defaultPath: 'projeto-visualizador.json',
+    defaultPath: 'projeto-sonivelo.json',
     filters: [{ name: 'Projeto JSON', extensions: ['json'] }],
   });
   return result.canceled ? null : result.filePath;
