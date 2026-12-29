@@ -26,14 +26,12 @@ function ensureFixtures() {
   return wav;
 }
 
-function ffprobeJson(filePath) {
-  const probe = spawnSync('ffprobe', ['-v', 'quiet', '-print_format', 'json', '-show_streams', '-show_format', filePath], {
-    encoding: 'utf8',
-  });
-  if (probe.status !== 0) {
-    throw new Error(probe.stderr || 'ffprobe falhou');
+async function inspectExport(filePath) {
+  const info = await probeMedia(filePath);
+  if (!info.raw || !info.raw.includes('Video:') || !info.videoCodec) {
+    throw new Error(info.raw || 'FFmpeg não conseguiu inspecionar o MP4 exportado');
   }
-  return JSON.parse(probe.stdout);
+  return info;
 }
 
 test('ffmpeg-static está disponível e decodifica PCM', async () => {
@@ -88,16 +86,13 @@ test('pipeline FFmpeg gera MP4 H.264 + AAC sincronizado', async () => {
   await session.finish();
 
   assert.ok(fs.existsSync(outputPath));
-  const info = ffprobeJson(outputPath);
-  const video = info.streams.find((s) => s.codec_type === 'video');
-  const audio = info.streams.find((s) => s.codec_type === 'audio');
-  assert.equal(video.codec_name, 'h264');
-  assert.equal(video.width, width);
-  assert.equal(video.height, height);
-  assert.equal(video.pix_fmt, 'yuv420p');
-  assert.equal(audio.codec_name, 'aac');
-  const duration = Number(info.format.duration);
-  assert.ok(duration > 0.8 && duration < 1.4, `duração inesperada: ${duration}`);
+  const info = await inspectExport(outputPath);
+  assert.equal(info.videoCodec, 'h264');
+  assert.equal(info.width, width);
+  assert.equal(info.height, height);
+  assert.equal(info.pixFmt, 'yuv420p');
+  assert.equal(info.audioCodec, 'aac');
+  assert.ok(info.duration > 0.8 && info.duration < 1.4, `duração inesperada: ${info.duration}`);
 });
 
 test('cancelamento encerra o FFmpeg e remove o arquivo parcial', async () => {

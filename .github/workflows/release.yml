@@ -10,12 +10,14 @@ permissions:
   contents: write
 
 jobs:
-  release:
+  build:
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: false
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -44,15 +46,52 @@ jobs:
         if: runner.os == 'macOS'
         run: npx electron-builder --mac --publish never
 
-      - name: Upload release assets
-        uses: softprops/action-gh-release@v2
+      - name: Upload Windows release assets
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
         with:
-          files: |
+          name: release-windows
+          path: |
             dist/*.exe
             dist/*.zip
+          if-no-files-found: error
+
+      - name: Upload Linux release assets
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: |
             dist/*.AppImage
             dist/*.tar.gz
+          if-no-files-found: error
+
+      - name: Upload macOS release assets
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: |
             dist/*.dmg
-          fail_on_unmatched_files: false
+            dist/*.zip
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download release assets
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

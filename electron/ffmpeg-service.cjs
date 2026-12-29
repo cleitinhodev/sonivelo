@@ -38,6 +38,8 @@ function parseProbe(stderr) {
     duration = Number(durationMatch[1]) * 3600 + Number(durationMatch[2]) * 60 + Number(durationMatch[3]);
   }
   const videoMatch = stderr.match(/Video:.*?(\d{2,5})x(\d{2,5})/);
+  const videoCodecMatch = stderr.match(/Video:\s*([^\s,(]+)/);
+  const pixFmtMatch = stderr.match(/Video:.*?,\s*(yuv[0-9a-z]+)/i);
   const fpsMatch = stderr.match(/([\d.]+)\s*fps/);
   const audioMatch = stderr.match(/Audio:\s*([^\s,]+).*?(\d+)\s*Hz/);
   return {
@@ -45,6 +47,8 @@ function parseProbe(stderr) {
     width: videoMatch ? Number(videoMatch[1]) : 0,
     height: videoMatch ? Number(videoMatch[2]) : 0,
     fps: fpsMatch ? Number(fpsMatch[1]) : 0,
+    videoCodec: videoCodecMatch ? videoCodecMatch[1] : null,
+    pixFmt: pixFmtMatch ? pixFmtMatch[1] : null,
     audioCodec: audioMatch ? audioMatch[1] : null,
     sampleRate: audioMatch ? Number(audioMatch[2]) : 0,
     raw: stderr,
