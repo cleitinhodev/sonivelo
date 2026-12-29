@@ -205,8 +205,7 @@ async function loadAudioPath(filePath) {
 }
 
 function fileUrlToPath(url) {
-  const pathname = decodeURIComponent(new URL(url, window.location.href).pathname);
-  return pathname.replace(/^\/([A-Za-z]:)/, '$1');
+  return window.desktop.fileUrlToPath(new URL(url, window.location.href).href);
 }
 
 async function resolveDemoPath() {

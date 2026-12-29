@@ -1,4 +1,5 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
+const { fileURLToPath } = require('url');
 
 contextBridge.exposeInMainWorld('desktop', {
   ffmpegPath: () => ipcRenderer.invoke('app:ffmpegPath'),
@@ -25,6 +26,7 @@ contextBridge.exposeInMainWorld('desktop', {
   finishExport: () => ipcRenderer.invoke('export:finish'),
   cancelExport: () => ipcRenderer.invoke('export:cancel'),
   showItem: (filePath) => ipcRenderer.invoke('shell:showItem', filePath),
+  fileUrlToPath: (url) => fileURLToPath(url),
   getPathForFile: (file) => {
     try {
       return webUtils.getPathForFile(file);

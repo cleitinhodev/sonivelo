@@ -11,6 +11,7 @@ import {
   magnitudesToUnitDb,
 } from '../src/js/engine/fft.js';
 import { OfflineAnalyzer, SpectrumAnalyzer } from '../src/js/engine/audio-analyzer.js';
+import { fileURLToPath } from 'node:url';
 
 function sineWave(freq, sampleRate, length, amp = 0.8) {
   const out = new Float32Array(length);
@@ -80,8 +81,8 @@ test('OfflineAnalyzer produz barras reativas na faixa de demonstração', async 
   const { createRequire } = await import('module');
   const require = createRequire(import.meta.url);
   const { decodeAudioPcm } = require('../electron/ffmpeg-service.cjs');
-  const wav = new URL('../assets/demo-beat.wav', import.meta.url);
-  const decoded = await decodeAudioPcm(wav.pathname, 44100);
+  const wav = fileURLToPath(new URL('../assets/demo-beat.wav', import.meta.url));
+  const decoded = await decodeAudioPcm(wav, 44100);
   const pcm = new Float32Array(decoded.pcm.buffer, decoded.pcm.byteOffset, decoded.sampleCount);
   const analyzer = new OfflineAnalyzer(pcm, 44100, { barCount: 64, smoothing: 0.4, gain: 1.3 });
   const frame = analyzer.frameAt(0.02);
