@@ -84,6 +84,8 @@ export class SpectrumAnalyzer {
       energy,
       beat: this.beatHold,
       beatHit,
+      sampleRate,
+      fftSize,
     };
   }
 
@@ -154,6 +156,8 @@ export function idleAnalysis(timeSec, barCount) {
     energy: 0.22 + beat * 0.3,
     beat,
     beatHit: beat > 0.7,
+    sampleRate: 44100,
+    fftSize: 2048,
     idle: true,
   };
 }

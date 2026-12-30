@@ -12,6 +12,7 @@ import {
   hash01,
   formatClock,
 } from './spectrum-fx.js';
+import { followEnvelope, frameScale, shapedReaction } from './reaction.js';
 
 function mediaSize(media) {
   if (!media) return { w: 0, h: 0 };
@@ -78,6 +79,9 @@ export class VisualizerEngine {
     this.centerRotation = 0;
     this.shakeX = 0;
     this.shakeY = 0;
+    this.shakeRot = 0;
+    this.particleEnv = 0;
+    this.shakeEnv = 0;
     this.offscreen = null;
     this.fxCanvas = null;
   }
@@ -114,6 +118,49 @@ export class VisualizerEngine {
     this.peaks.reset();
     this.echo.reset();
     this.shockwaves.reset();
+    this.shakeX = 0;
+    this.shakeY = 0;
+    this.shakeRot = 0;
+    this.particleEnv = 0;
+    this.shakeEnv = 0;
+  }
+
+  shakeSettings(settings) {
+    const shake = settings.shake || {};
+    return {
+      band: shake.band || 'bass',
+      minHz: shake.minHz ?? 20,
+      maxHz: shake.maxHz ?? 150,
+      sensitivity: shake.sensitivity ?? 1,
+      threshold: shake.threshold ?? 0.05,
+      attack: shake.attack ?? 0.55,
+      release: shake.release ?? 0.22,
+      intensity: shake.intensity ?? settings.background?.beatShake ?? 0.35,
+      maxOffset: shake.maxOffset ?? 1,
+      rotation: shake.rotation ?? 0,
+      speed: shake.speed ?? 1,
+    };
+  }
+
+  particleReaction(settings) {
+    const p = settings.particles || {};
+    return {
+      band: p.reactionBand || 'bass',
+      minHz: p.reactionMinHz ?? 20,
+      maxHz: p.reactionMaxHz ?? 150,
+      sensitivity: p.reactionSensitivity ?? 1,
+      threshold: p.reactionThreshold ?? 0,
+      attack: p.reactionAttack ?? 0.5,
+      release: p.reactionRelease ?? 0.2,
+    };
+  }
+
+  maxShakePad(settings, width, height, minSide) {
+    const shake = this.shakeSettings(settings);
+    const translate = Math.abs(shake.intensity) * Math.abs(shake.maxOffset) * minSide * 0.018;
+    const rotation = Math.abs(shake.rotation) * 0.035;
+    const corner = Math.hypot(width, height) * 0.5 * rotation;
+    return Math.ceil(translate + corner + minSide * 0.03);
   }
 
   render(ctx, settings, analysis, media, timeSec, dt, playback = {}) {
@@ -121,49 +168,84 @@ export class VisualizerEngine {
     const width = canvas.width;
     const height = canvas.height;
     const minSide = Math.min(width, height);
+    const scale = frameScale(minSide);
     this.particles.resize(width, height);
 
     const reaction = reactionLevel(analysis, settings.reactionBand || 'bass');
+    const particleCfg = this.particleReaction(settings);
+    const shakeCfg = this.shakeSettings(settings);
+    this.particleEnv = followEnvelope(
+      this.particleEnv,
+      shapedReaction(analysis, particleCfg),
+      particleCfg.attack,
+      particleCfg.release,
+      dt
+    );
+    this.shakeEnv = followEnvelope(
+      this.shakeEnv,
+      shapedReaction(analysis, shakeCfg),
+      shakeCfg.attack,
+      shakeCfg.release,
+      dt
+    );
     this.bgPulse = smoothPulse(this.bgPulse, reaction, 0.55);
     this.centerPulse = smoothPulse(this.centerPulse, reaction, settings.center.pulseSmoothing);
     this.spectrumRotation += ((settings.spectrum.rotationSpeed * Math.PI) / 180) * dt;
     this.centerRotation += ((settings.center.rotationSpeed * Math.PI) / 180) * dt;
 
-    const shakeAmt = settings.background.beatShake * this.bgPulse * minSide * 0.012;
-    this.shakeX = Math.sin(timeSec * 37.1) * shakeAmt;
-    this.shakeY = Math.cos(timeSec * 29.7) * shakeAmt;
+    const shakeAmt = shakeCfg.intensity * shakeCfg.maxOffset * this.shakeEnv * minSide * 0.018;
+    const shakeSpeed = shakeCfg.speed || 1;
+    this.shakeX = Math.sin(timeSec * 37.1 * shakeSpeed) * shakeAmt;
+    this.shakeY = Math.cos(timeSec * 29.7 * shakeSpeed) * shakeAmt;
+    this.shakeRot = Math.sin(timeSec * 21.4 * shakeSpeed) * shakeCfg.rotation * this.shakeEnv * 0.035;
+    const pad = this.maxShakePad(settings, width, height, minSide);
 
     const scene = this.ensureCanvas('fxCanvas', width, height);
     const sctx = scene ? scene.getContext('2d') : ctx;
     sctx.setTransform(1, 0, 0, 1, 0, 0);
     sctx.clearRect(0, 0, width, height);
-    sctx.save();
-    sctx.translate(this.shakeX, this.shakeY);
+    sctx.fillStyle = settings.background?.colorA || '#05060c';
+    sctx.fillRect(0, 0, width, height);
 
-    this.drawBackground(sctx, settings, media?.background, width, height, minSide, reaction);
-    this.particles.update(dt, reaction, settings.particles);
-    this.particles.draw(sctx, settings.particles, reaction);
+    const applyShake = (target) => {
+      target.save();
+      target.translate(width / 2, height / 2);
+      target.rotate(this.shakeRot);
+      target.translate(this.shakeX, this.shakeY);
+      target.translate(-width / 2, -height / 2);
+    };
+
+    applyShake(sctx);
+    this.drawBackground(sctx, settings, media?.background, width, height, minSide, scale, pad);
+    sctx.restore();
+
+    applyShake(sctx);
+    this.particles.update(dt, this.particleEnv, settings.particles);
+    this.particles.draw(sctx, settings.particles, this.particleEnv);
 
     const cx = width / 2 + settings.center.offsetX * width;
     const cy = height / 2 + settings.center.offsetY * height;
     this.shockwaves.update(dt, reaction, settings.shockwave || { enabled: false }, minSide);
-    this.drawSpectrum(sctx, settings, analysis, cx, cy, minSide, timeSec, dt);
-    this.drawShockwaves(sctx, settings, cx, cy);
-    this.drawCenter(sctx, settings, media?.center, cx, cy, minSide);
-    this.drawProgress(sctx, settings, cx, cy, minSide, width, height, playback);
-    this.drawText(sctx, settings, width, height, reaction);
+    this.drawSpectrum(sctx, settings, analysis, cx, cy, minSide, timeSec, dt, scale);
+    this.drawShockwaves(sctx, settings, cx, cy, scale);
+    this.drawCenter(sctx, settings, media?.center, cx, cy, minSide, scale);
+    this.drawProgress(sctx, settings, cx, cy, minSide, width, height, playback, scale);
+    this.drawText(sctx, settings, width, height, reaction, scale);
     this.drawLogo(sctx, settings, media?.logo, width, height, minSide);
     sctx.restore();
+
+    this.drawVignette(sctx, settings, width, height, minSide, reaction);
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, width, height);
     if (scene) ctx.drawImage(scene, 0, 0);
-    this.applyCameraFx(ctx, settings, width, height, minSide, reaction, timeSec);
+    this.applyCameraFx(ctx, settings, width, height, minSide, reaction, timeSec, scale);
   }
 
-  drawBackground(ctx, settings, background, width, height, minSide, reaction) {
+  drawBackground(ctx, settings, background, width, height, minSide, scale, pad) {
     const bg = settings.background;
     const zoom = 1 + bg.beatZoom * this.bgPulse;
+    const bleed = Math.max(pad, minSide * 0.04);
     ctx.save();
     ctx.translate(width / 2, height / 2);
     ctx.scale(zoom, zoom);
@@ -171,18 +253,20 @@ export class VisualizerEngine {
 
     const source = background?.drawable;
     if (source && mediaSize(source).w) {
-      const layer = this.ensureOffscreen(width, height);
+      const layerW = width + bleed * 2;
+      const layerH = height + bleed * 2;
+      const layer = this.ensureOffscreen(layerW, layerH);
       const lctx = layer ? layer.getContext('2d') : ctx;
       if (layer) {
         lctx.setTransform(1, 0, 0, 1, 0, 0);
-        lctx.clearRect(0, 0, width, height);
-        lctx.filter = `blur(${bg.blur}px) brightness(${bg.brightness}) saturate(${bg.saturation})`;
-        drawMediaFitted(lctx, source, 0, 0, width, height, bg.fit);
+        lctx.clearRect(0, 0, layerW, layerH);
+        lctx.filter = `blur(${(bg.blur || 0) * scale}px) brightness(${bg.brightness}) saturate(${bg.saturation})`;
+        drawMediaFitted(lctx, source, 0, 0, layerW, layerH, bg.fit);
         lctx.filter = 'none';
-        ctx.drawImage(layer, 0, 0);
+        ctx.drawImage(layer, -bleed, -bleed);
       } else {
-        ctx.filter = `blur(${bg.blur}px) brightness(${bg.brightness}) saturate(${bg.saturation})`;
-        drawMediaFitted(ctx, source, 0, 0, width, height, bg.fit);
+        ctx.filter = `blur(${(bg.blur || 0) * scale}px) brightness(${bg.brightness}) saturate(${bg.saturation})`;
+        drawMediaFitted(ctx, source, -bleed, -bleed, width + bleed * 2, height + bleed * 2, bg.fit);
         ctx.filter = 'none';
       }
     } else {
@@ -195,27 +279,31 @@ export class VisualizerEngine {
       grad.addColorStop(0, bg.colorA);
       grad.addColorStop(1, bg.colorB);
       ctx.fillStyle = grad;
-      ctx.fillRect(-width, -height, width * 3, height * 3);
+      ctx.fillRect(-bleed - width, -bleed - height, width * 3 + bleed * 2, height * 3 + bleed * 2);
       ctx.fillStyle = `rgba(0,0,0,${1 - bg.brightness})`;
-      ctx.fillRect(-width, -height, width * 3, height * 3);
+      ctx.fillRect(-bleed - width, -bleed - height, width * 3 + bleed * 2, height * 3 + bleed * 2);
     }
     ctx.restore();
-
-    const pulseVignette = (settings.camera?.vignettePulse || 0) * reaction;
-    const vignette = clamp((bg.vignette || 0) + pulseVignette, 0, 1);
-    if (vignette > 0) {
-      const vg = ctx.createRadialGradient(width / 2, height / 2, minSide * 0.2, width / 2, height / 2, minSide * 0.78);
-      vg.addColorStop(0, 'rgba(0,0,0,0)');
-      vg.addColorStop(1, `rgba(0,0,0,${vignette})`);
-      ctx.fillStyle = vg;
-      ctx.fillRect(0, 0, width, height);
-    }
   }
 
-  drawCenter(ctx, settings, centerMedia, cx, cy, minSide) {
+  drawVignette(ctx, settings, width, height, minSide, reaction) {
+    const bg = settings.background || {};
+    const pulseVignette = (settings.camera?.vignettePulse || 0) * reaction;
+    const vignette = clamp((bg.vignette || 0) + pulseVignette, 0, 1);
+    if (vignette <= 0) return;
+    const vg = ctx.createRadialGradient(width / 2, height / 2, minSide * 0.2, width / 2, height / 2, Math.hypot(width, height) * 0.62);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, `rgba(0,0,0,${vignette})`);
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, width, height);
+  }
+
+  drawCenter(ctx, settings, centerMedia, cx, cy, minSide, scale = 1) {
     const c = settings.center;
     const radius = minSide * c.size * (1 + this.centerPulse * c.pulseIntensity);
     const source = centerMedia?.drawable;
+    const border = (c.borderThickness || 0) * scale;
+    const glow = (c.glowRadius || 0) * scale;
 
     ctx.save();
     ctx.translate(cx, cy);
@@ -236,10 +324,10 @@ export class VisualizerEngine {
     if (c.glowRadius > 0) {
       ctx.save();
       ctx.shadowColor = c.glowColor;
-      ctx.shadowBlur = c.glowRadius;
+      ctx.shadowBlur = glow;
       traceShape(ctx, c.shape === 'free' ? 'circle' : c.shape, cx, cy, radius);
       ctx.strokeStyle = c.glowColor;
-      ctx.lineWidth = Math.max(2, c.borderThickness);
+      ctx.lineWidth = Math.max(2 * scale, border);
       ctx.stroke();
       ctx.restore();
     }
@@ -259,12 +347,12 @@ export class VisualizerEngine {
 
     if (c.borderThickness > 0 && c.shape !== 'free') {
       traceShape(ctx, c.shape, cx, cy, radius);
-      ctx.lineWidth = c.borderThickness;
+      ctx.lineWidth = border;
       ctx.strokeStyle = c.borderColor;
       ctx.stroke();
     } else if (c.borderThickness > 0 && c.shape === 'free') {
       ctx.strokeStyle = c.borderColor;
-      ctx.lineWidth = c.borderThickness;
+      ctx.lineWidth = border;
       ctx.strokeRect(cx - radius, cy - radius, radius * 2, radius * 2);
     }
     ctx.restore();
@@ -276,7 +364,8 @@ export class VisualizerEngine {
     return minH + clamp(value, 0, 1) * (maxH - minH);
   }
 
-  drawSpectrum(ctx, settings, analysis, cx, cy, minSide, timeSec, dt) {
+  drawSpectrum(ctx, settings, analysis, cx, cy, minSide, timeSec, dt, scale = 1) {
+    this.fxScale = scale;
     const spec = settings.spectrum;
     const raw = analysis?.bars || new Float32Array(spec.barCount);
     const count = Math.min(spec.barCount, raw.length || spec.barCount);
@@ -359,7 +448,7 @@ export class VisualizerEngine {
       ctx.globalAlpha = 0.28 * spec.glow;
       ctx.fillStyle = rgba(color, 1);
       ctx.shadowColor = rgba(color, 0.9);
-      ctx.shadowBlur = 10 * spec.glow;
+      ctx.shadowBlur = 10 * spec.glow * (this.fxScale || 1);
       draw(ctx, 1.35);
       ctx.restore();
     }
@@ -411,7 +500,7 @@ export class VisualizerEngine {
     for (let i = 0; i < count; i++) {
       const h = this.barHeight(bars[i] || 0, spec, minSide);
       const angle = polarAngle(i, count);
-      const r = inward ? Math.max(4, inner - h * 0.72) : inner + h;
+      const r = inward ? Math.max(4 * (this.fxScale || 1), inner - h * 0.72) : inner + h;
       points.push({ x: Math.cos(angle) * r, y: Math.sin(angle) * r, h, angle, r });
     }
     return points;
@@ -429,7 +518,7 @@ export class VisualizerEngine {
     if (spec.glow > 0) {
       ctx.save();
       ctx.shadowColor = rgba(color, 0.9);
-      ctx.shadowBlur = 16 * spec.glow;
+      ctx.shadowBlur = 16 * spec.glow * (this.fxScale || 1);
       ctx.strokeStyle = rgba(color, 0.9);
       ctx.lineWidth = spec.thickness * (minSide / 720);
       ctx.stroke();
@@ -463,7 +552,7 @@ export class VisualizerEngine {
     if (spec.glow > 0) {
       ctx.save();
       ctx.shadowColor = rgba(color, 0.95);
-      ctx.shadowBlur = 18 * spec.glow;
+      ctx.shadowBlur = 18 * spec.glow * (this.fxScale || 1);
       ctx.fillStyle = rgba(color, 0.28);
       ctx.fill();
       ctx.restore();
@@ -531,7 +620,7 @@ export class VisualizerEngine {
     const canvas = ctx.canvas;
     const width = canvas.width;
     const height = canvas.height;
-    const thickness = Math.max(2, (width / count) * 0.62);
+    const thickness = Math.max(2 * (this.fxScale || 1), (width / count) * 0.62);
     const gap = width / count;
     const verticalMirror = shouldMirrorVertically(spec.style, spec.mirror);
     const midY = height * 0.62;
@@ -558,7 +647,7 @@ export class VisualizerEngine {
     const canvas = ctx.canvas;
     const width = canvas.width;
     const height = canvas.height;
-    const thickness = Math.max(2, (width / count) * 0.58);
+    const thickness = Math.max(2 * (this.fxScale || 1), (width / count) * 0.58);
     const gap = width / count;
     const midY = height * 0.5;
     for (let i = 0; i < count; i++) {
@@ -579,7 +668,7 @@ export class VisualizerEngine {
     ctx.save();
     ctx.fillStyle = rgba(color, 0.95);
     ctx.shadowColor = rgba(color, 0.8);
-    ctx.shadowBlur = 8;
+    ctx.shadowBlur = 8 * (this.fxScale || 1);
     const style = spec.style;
     if (style === 'linearBars' || style === 'linearCentered' || style === 'mirroredBars') {
       ctx.rotate(-this.spectrumRotation);
@@ -639,7 +728,7 @@ export class VisualizerEngine {
     ctx.restore();
   }
 
-  drawShockwaves(ctx, settings, cx, cy) {
+  drawShockwaves(ctx, settings, cx, cy, scale = 1) {
     const sw = settings.shockwave;
     if (!sw?.enabled || !this.shockwaves.waves.length) return;
     const color = hexToRgb(sw.color || '#7af7ff');
@@ -648,17 +737,17 @@ export class VisualizerEngine {
       ctx.beginPath();
       ctx.arc(cx, cy, wave.radius, 0, Math.PI * 2);
       ctx.strokeStyle = rgba(color, clamp(wave.alpha, 0, 1));
-      ctx.lineWidth = sw.thickness || 3;
+      ctx.lineWidth = (sw.thickness || 3) * scale;
       if (sw.glow > 0) {
         ctx.shadowColor = rgba(color, 0.9);
-        ctx.shadowBlur = 16 * sw.glow;
+        ctx.shadowBlur = 16 * sw.glow * scale;
       }
       ctx.stroke();
     }
     ctx.restore();
   }
 
-  drawProgress(ctx, settings, cx, cy, minSide, width, height, playback) {
+  drawProgress(ctx, settings, cx, cy, minSide, width, height, playback, scale = 1) {
     const p = settings.progress;
     if (!p || p.mode === 'off') return;
     const duration = playback.duration || 0;
@@ -669,7 +758,7 @@ export class VisualizerEngine {
     ctx.globalAlpha = p.opacity ?? 0.85;
     ctx.strokeStyle = rgba(color, 1);
     ctx.fillStyle = rgba(color, 1);
-    ctx.lineWidth = p.thickness || 4;
+    ctx.lineWidth = (p.thickness || 4) * scale;
     ctx.lineCap = 'round';
 
     if (p.mode === 'bottom' || p.mode === 'top') {
@@ -710,21 +799,22 @@ export class VisualizerEngine {
     ctx.restore();
   }
 
-  drawText(ctx, settings, width, height, beat) {
+  drawText(ctx, settings, width, height, beat, scale = 1) {
     const t = settings.text;
     if (!t.enabled) return;
     const pulse = t.beatPulse ? 1 + beat * 0.06 : 1;
     const y = height * t.vertical + (t.offsetY || 0) * height;
     const x = width / 2 + (t.offsetX || 0) * width;
     const family = fontFamilyFor(t);
+    const fontSize = (t.fontSize || 42) * scale;
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(pulse, pulse);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    if ('letterSpacing' in ctx) ctx.letterSpacing = `${t.letterSpacing || 0}px`;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = `${(t.letterSpacing || 0) * scale}px`;
     ctx.shadowColor = 'rgba(0,0,0,0.65)';
-    ctx.shadowBlur = t.shadow ?? 12;
+    ctx.shadowBlur = (t.shadow ?? 12) * scale;
     ctx.lineJoin = 'round';
     ctx.miterLimit = 2;
 
@@ -732,7 +822,7 @@ export class VisualizerEngine {
       ctx.font = `${weight} ${size}px ${family}`;
       ctx.globalAlpha = alpha;
       if ((t.stroke || 0) > 0) {
-        ctx.lineWidth = t.stroke;
+        ctx.lineWidth = t.stroke * scale;
         ctx.strokeStyle = t.strokeColor || '#000000';
         ctx.strokeText(text || '', 0, yy);
       }
@@ -740,8 +830,8 @@ export class VisualizerEngine {
       ctx.fillText(text || '', 0, yy);
     };
 
-    drawLine(t.title || '', t.fontSize, 700, 0, 1);
-    drawLine(t.artist || '', Math.round(t.fontSize * 0.52), 500, t.fontSize * 0.85, 0.86);
+    drawLine(t.title || '', fontSize, 700, 0, 1);
+    drawLine(t.artist || '', Math.round(fontSize * 0.52), 500, fontSize * 0.85, 0.86);
     ctx.restore();
   }
 
@@ -777,10 +867,10 @@ export class VisualizerEngine {
     ctx.restore();
   }
 
-  applyCameraFx(ctx, settings, width, height, minSide, reaction, timeSec) {
+  applyCameraFx(ctx, settings, width, height, minSide, reaction, timeSec, scale = 1) {
     const cam = settings.camera || {};
     if ((cam.rgbSplit || 0) > 0) this.applyRgbSplit(ctx, width, height, cam.rgbSplit * (0.35 + reaction * 0.9));
-    if (cam.glitch) this.applyGlitch(ctx, width, height, cam.glitchIntensity || 0.35, timeSec, reaction);
+    if (cam.glitch) this.applyGlitch(ctx, width, height, cam.glitchIntensity || 0.35, timeSec, reaction, scale);
     if ((cam.flash || 0) > 0 && reaction > 0.08) {
       const rgb = hexToRgb(cam.flashColor || '#ffffff');
       ctx.save();
@@ -809,11 +899,12 @@ export class VisualizerEngine {
     ctx.putImageData(image, 0, 0);
   }
 
-  applyGlitch(ctx, width, height, intensity, timeSec, reaction) {
+  applyGlitch(ctx, width, height, intensity, timeSec, reaction, scale = 1) {
+    const scan = Math.max(2, Math.round(3 * scale));
     ctx.save();
     ctx.globalAlpha = 0.07 + intensity * 0.1;
     ctx.fillStyle = '#000';
-    for (let y = 0; y < height; y += 3) ctx.fillRect(0, y, width, 1);
+    for (let y = 0; y < height; y += scan) ctx.fillRect(0, y, width, Math.max(1, Math.round(scale)));
     ctx.restore();
 
     if (reaction < 0.32 && hash01(Math.floor(timeSec * 12)) < 0.72) return;
@@ -823,7 +914,7 @@ export class VisualizerEngine {
     const frame = Math.floor(timeSec * 30);
     for (let s = 0; s < slices; s++) {
       const y0 = Math.floor(hash01(frame * 17 + s * 9) * height);
-      const h = 2 + Math.floor(hash01(frame * 13 + s * 5) * (8 + intensity * 18));
+      const h = Math.max(2, Math.round((2 + hash01(frame * 13 + s * 5) * (8 + intensity * 18)) * scale));
       const dx = Math.round((hash01(frame * 11 + s * 3) - 0.5) * intensity * width * 0.08);
       for (let y = y0; y < Math.min(height, y0 + h); y++) {
         for (let x = 0; x < width; x++) {

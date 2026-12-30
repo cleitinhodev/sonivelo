@@ -41,5 +41,5 @@ export function applyNeonPreference(doc, enabled) {
 }
 
 export function formatVersionLabel(version) {
-  return `Versão ${version || '1.0.0'}`;
+  return `Versão ${version || '1.1.0'}`;
 }

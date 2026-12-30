@@ -50,6 +50,7 @@ const state = {
   analyserNode: null,
   lastTs: performance.now(),
   seeking: false,
+  exporting: false,
 };
 
 const exporter = new VideoExporter({
@@ -80,6 +81,13 @@ function setByPath(obj, path, value) {
   target[last] = value;
 }
 
+function syncCustomHzVisibility() {
+  document.querySelectorAll('[data-custom-for]').forEach((el) => {
+    const path = el.getAttribute('data-custom-for');
+    el.hidden = getByPath(state.settings, path) !== 'custom';
+  });
+}
+
 function syncControlsFromSettings() {
   document.querySelectorAll('[data-bind]').forEach((el) => {
     const path = el.getAttribute('data-bind');
@@ -96,6 +104,7 @@ function syncControlsFromSettings() {
     btn.classList.toggle('active', btn.dataset.aspect === state.settings.aspect);
   });
   resizePreview();
+  syncCustomHzVisibility();
 }
 
 function bindControls() {
@@ -112,6 +121,8 @@ function bindControls() {
         state.settings.text.customFontFamily = '';
         $('fontName').textContent = 'Fonte integrada ativa.';
       }
+      if (path === 'shake.intensity') state.settings.background.beatShake = value;
+      if (path === 'shake.band' || path === 'particles.reactionBand') syncCustomHzVisibility();
       if (path === 'spectrum.barCount' || path === 'spectrum.smoothing' || path === 'spectrum.sensitivity' || path === 'spectrum.focus') {
         state.live?.configure({
           barCount: state.settings.spectrum.barCount,
@@ -300,6 +311,10 @@ function playbackState() {
 function tick(ts) {
   const dt = Math.min(0.05, (ts - state.lastTs) / 1000);
   state.lastTs = ts;
+  if (state.exporting) {
+    requestAnimationFrame(tick);
+    return;
+  }
   const timeSec = state.audioPath ? audioEl.currentTime : ts / 1000;
   updateAnimatedMedia(state.background, timeSec);
   updateAnimatedMedia(state.center, timeSec);
@@ -534,9 +549,9 @@ function setupChrome() {
     try {
       const info = await window.desktop.getAppInfo();
       $('aboutVersion').textContent = formatVersionLabel(info.version);
-      $('brandVersion').textContent = formatVersionLabel(info.version);
+      $('brandVersion').textContent = 'Estúdio de Visualização Musical';
     } catch (_) {
-      $('aboutVersion').textContent = formatVersionLabel('1.0.0');
+      $('aboutVersion').textContent = formatVersionLabel('1.1.0');
     }
   });
   $('btnCloseAbout').addEventListener('click', () => {
@@ -551,7 +566,7 @@ function setupChrome() {
   });
 
   window.desktop.getAppInfo?.().then((info) => {
-    if (info?.version) $('brandVersion').textContent = formatVersionLabel(info.version);
+    if (info?.version) $('brandVersion').textContent = 'Estúdio de Visualização Musical';
   }).catch(() => {});
 }
 
@@ -592,6 +607,7 @@ async function startExportFromUi(forced = null) {
   $('exportProgressWrap').hidden = false;
   $('btnCancelExport').hidden = false;
   $('btnStartExport').disabled = true;
+  state.exporting = true;
   audioEl.pause();
   $('btnPlay').textContent = '▶';
 
@@ -619,6 +635,7 @@ async function startExportFromUi(forced = null) {
     errorEl.textContent = err.message || String(err);
     throw err;
   } finally {
+    state.exporting = false;
     $('btnStartExport').disabled = false;
     $('btnCancelExport').hidden = true;
   }
@@ -640,7 +657,7 @@ async function runE2E() {
 
     const exports = [];
     const jobs = [
-      { name: 'export-16x9.mp4', width: 1280, height: 720, aspect: '16:9', preset: 'trap-multilayer' },
+      { name: 'export-16x9.mp4', width: 1280, height: 720, aspect: '16:9', preset: 'aurora-multicamada' },
       { name: 'export-9x16.mp4', width: 720, height: 1280, aspect: '9:16', preset: 'shorts-explosao' },
     ];
     for (const job of jobs) {
@@ -655,6 +672,7 @@ async function runE2E() {
       });
       await document.fonts.ready;
       const outputPath = `${outDir}/${job.name}`;
+      state.exporting = true;
       const result = await exporter.exportVideo({
         audioPath: state.audioPath,
         outputPath,
@@ -666,6 +684,7 @@ async function runE2E() {
         endSec: Math.min(2.4, state.duration || 2.4),
       });
       exports.push(result);
+      state.exporting = false;
     }
     await window.desktop.writeE2EResult(resultPath, { ok: true, exports, audioPath: state.audioPath });
   } catch (err) {
@@ -689,7 +708,7 @@ async function runCapture() {
     } catch (_) {}
 
     const shots = [
-      { preset: 'trap-multilayer', aspect: '16:9', ui: 'sonivelo-16x9.png', wait: 1400 },
+      { preset: 'aurora-multicamada', aspect: '16:9', ui: 'sonivelo-16x9.png', wait: 1400 },
       { preset: 'shorts-explosao', aspect: '9:16', ui: 'sonivelo-9x16.png', wait: 1400 },
     ];
     const files = [];
@@ -719,6 +738,28 @@ async function runCapture() {
     const aboutDest = `${outDir}/sonivelo-sobre.png`;
     await window.desktop.writeBuffer(aboutDest, aboutPng);
     files.push(aboutDest);
+    $('aboutModal').hidden = true;
+
+    state.settings = applyPreset('neon-pulse');
+    $('presetSelect').value = 'neon-pulse';
+    syncControlsFromSettings();
+    const particleFold = document.querySelector('#leftPanel details.fold:nth-of-type(3)');
+    if (particleFold) particleFold.open = true;
+    document.getElementById('particleBand')?.scrollIntoView({ block: 'center' });
+    await new Promise((r) => setTimeout(r, 400));
+    const particlePng = await window.desktop.capturePage();
+    const particleDest = `${outDir}/sonivelo-particulas.png`;
+    await window.desktop.writeBuffer(particleDest, particlePng);
+    files.push(particleDest);
+
+    const bgFold = document.querySelector('#leftPanel details.fold:nth-of-type(2)');
+    if (bgFold) bgFold.open = true;
+    document.getElementById('shakeBand')?.scrollIntoView({ block: 'start' });
+    await new Promise((r) => setTimeout(r, 400));
+    const shakePng = await window.desktop.capturePage();
+    const shakeDest = `${outDir}/sonivelo-tremor.png`;
+    await window.desktop.writeBuffer(shakeDest, shakePng);
+    files.push(shakeDest);
     await window.desktop.writeE2EResult(resultPath, { ok: true, files });
   } catch (err) {
     await window.desktop.writeE2EResult(resultPath, { ok: false, error: err.message || String(err) });
@@ -740,8 +781,8 @@ async function boot() {
   setupChrome();
   setupExport();
   await resetCenter();
-  state.settings = applyPreset('trap-multilayer');
-  $('presetSelect').value = 'trap-multilayer';
+  state.settings = applyPreset('aurora-multicamada');
+  $('presetSelect').value = 'aurora-multicamada';
   syncControlsFromSettings();
   window.addEventListener('resize', resizePreview);
   requestAnimationFrame(tick);
@@ -765,6 +806,192 @@ async function boot() {
   }
   if (params.get('capture') === '1') {
     await runCapture();
+  }
+  if (params.get('renderCheck') === '1') {
+    await runRenderCheck();
+  }
+  if (params.get('exportSamples') === '1') {
+    await runExportSamples();
+  }
+}
+
+function countQuadrants(pixels, width, height, match) {
+  const counts = [0, 0, 0, 0];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      if (!match(pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3])) continue;
+      const q = (x < width / 2 ? 0 : 1) + (y < height / 2 ? 0 : 2);
+      counts[q] += 1;
+    }
+  }
+  return counts;
+}
+
+async function runRenderCheck() {
+  const params = new URLSearchParams(window.location.search);
+  const outDir = params.get('outDir');
+  const resultPath = `${outDir}/render-check.json`;
+  try {
+    state.exporting = true;
+    const particleSettings = mergeSettings(DEFAULT_SETTINGS, {
+      background: { colorA: '#02030a', colorB: '#02030a', brightness: 1, vignette: 0, beatZoom: 0, blur: 0 },
+      shake: { intensity: 0, rotation: 0 },
+      particles: {
+        enabled: true,
+        count: 140,
+        color: '#ff00ff',
+        glow: 0,
+        opacity: 1,
+        size: 3.2,
+        sizeMin: 1.4,
+        sizeMax: 2.6,
+        motion: 'float',
+        trail: 0,
+        reactGlow: false,
+        reactSize: false,
+      },
+      spectrum: { colorA: '#111111', colorB: '#111111', glow: 0, maxHeight: 4, minHeight: 0, barCount: 8 },
+      center: { size: 0.06, glowRadius: 0, borderThickness: 0, pulseIntensity: 0 },
+      text: { enabled: false },
+      camera: { vignettePulse: 0, rgbSplit: 0, flash: 0, glitch: false },
+      logo: { enabled: false },
+      progress: { mode: 'off' },
+    });
+    const sizes = [
+      [1280, 720],
+      [1920, 1080],
+      [720, 1280],
+      [1080, 1920],
+      [1080, 1080],
+    ];
+    const coverage = [];
+    for (const [width, height] of sizes) {
+      const preview = document.createElement('canvas');
+      preview.width = 1280;
+      preview.height = 720;
+      const target = document.createElement('canvas');
+      target.width = width;
+      target.height = height;
+      engine.resetMotion();
+      const analysis = idleAnalysis(0.4, particleSettings.spectrum.barCount);
+      for (let i = 0; i < 8; i++) {
+        engine.render(preview.getContext('2d'), particleSettings, analysis, {}, i / 30, 1 / 30, { current: 0, duration: 1 });
+      }
+      for (let i = 0; i < 10; i++) {
+        engine.render(target.getContext('2d', { willReadFrequently: true }), particleSettings, analysis, {}, (8 + i) / 30, 1 / 30, {
+          current: 0,
+          duration: 1,
+        });
+      }
+      const pixels = target.getContext('2d').getImageData(0, 0, width, height).data;
+      const counts = countQuadrants(pixels, width, height, (r, g, b) => r > 140 && b > 140 && g < 120);
+      if (counts.some((n) => n < 8)) {
+        throw new Error(`Partículas concentradas em ${width}x${height}: ${counts.join(',')}`);
+      }
+      coverage.push({ width, height, counts });
+    }
+
+    const bgCanvas = document.createElement('canvas');
+    bgCanvas.width = 320;
+    bgCanvas.height = 180;
+    const bgCtx = bgCanvas.getContext('2d');
+    bgCtx.fillStyle = '#f0c36a';
+    bgCtx.fillRect(0, 0, 320, 180);
+    const shakeMedia = { background: { drawable: bgCanvas } };
+    const shakeBase = {
+      background: { colorA: '#05060c', colorB: '#05060c', brightness: 1, vignette: 0, beatZoom: 0.12, blur: 0, saturation: 1, fit: 'cover' },
+      shake: { intensity: 1.5, maxOffset: 2.5, rotation: 1.2, speed: 1.4, band: 'full', threshold: 0, sensitivity: 1.4 },
+      particles: { enabled: false },
+      spectrum: { glow: 0, colorA: '#05060c', colorB: '#05060c', maxHeight: 2, minHeight: 0 },
+      center: { size: 0.06, glowRadius: 0, borderThickness: 0 },
+      text: { enabled: false },
+      camera: { vignettePulse: 0 },
+    };
+    const shakeCanvas = document.createElement('canvas');
+    shakeCanvas.width = 640;
+    shakeCanvas.height = 360;
+    const shakeCtx = shakeCanvas.getContext('2d', { willReadFrequently: true });
+    const shakeAnalysis = { ...idleAnalysis(0.2, 8), bass: 1, mid: 1, treble: 1, energy: 1 };
+    const cornerIndexes = [0, 639 * 4, 359 * 640 * 4, (359 * 640 + 639) * 4];
+
+    const shakeSettings = mergeSettings(DEFAULT_SETTINGS, shakeBase);
+    engine.resetMotion();
+    let minCorner = 255;
+    for (let i = 0; i < 24; i++) {
+      engine.render(shakeCtx, shakeSettings, shakeAnalysis, shakeMedia, i / 30, 1 / 30, { current: 0, duration: 1 });
+      const pixels = shakeCtx.getImageData(0, 0, 640, 360).data;
+      for (const idx of cornerIndexes) {
+        minCorner = Math.min(minCorner, pixels[idx], pixels[idx + 1], pixels[idx + 2]);
+      }
+    }
+    if (minCorner < 90) {
+      throw new Error(`Canto vazou durante o tremor: canal mínimo ${minCorner}`);
+    }
+
+    const vignetteSettings = mergeSettings(DEFAULT_SETTINGS, {
+      ...shakeBase,
+      background: { ...shakeBase.background, vignette: 0.92 },
+    });
+    engine.resetMotion();
+    let maxVignetteCorner = 0;
+    for (let i = 0; i < 24; i++) {
+      engine.render(shakeCtx, vignetteSettings, shakeAnalysis, shakeMedia, i / 30, 1 / 30, { current: 0, duration: 1 });
+      const pixels = shakeCtx.getImageData(0, 0, 640, 360).data;
+      for (const idx of cornerIndexes) {
+        maxVignetteCorner = Math.max(maxVignetteCorner, pixels[idx], pixels[idx + 1], pixels[idx + 2]);
+      }
+    }
+    if (maxVignetteCorner > 120) {
+      throw new Error(`Vinheta vazou durante o tremor: canal máximo ${maxVignetteCorner}`);
+    }
+
+    await window.desktop.writeE2EResult(resultPath, { ok: true, coverage, minCorner, maxVignetteCorner });
+  } catch (err) {
+    await window.desktop.writeE2EResult(resultPath, { ok: false, error: err.message || String(err) });
+  } finally {
+    await window.desktop.quitApp();
+  }
+}
+
+async function runExportSamples() {
+  const params = new URLSearchParams(window.location.search);
+  const outDir = params.get('outDir');
+  const resultPath = `${outDir}/sample-export.json`;
+  try {
+    await loadDemoAudio();
+    await resetCenter();
+    state.settings = mergeSettings(applyPreset('neon-pulse'), {
+      particles: { enabled: true, count: 120, color: '#ffe66d', glow: 1.2, reactionBand: 'bass', reactSpawn: true },
+      shake: { intensity: 1.35, maxOffset: 1.8, rotation: 0.35, band: 'bass', minHz: 20, maxHz: 150, threshold: 0.02 },
+      text: { title: 'Sonivelo', artist: 'Amostra 1.1' },
+    });
+    state.exporting = true;
+    const jobs = [
+      { name: 'sonivelo-sample-1920x1080.mp4', width: 1920, height: 1080 },
+      { name: 'sonivelo-sample-1080x1920.mp4', width: 1080, height: 1920 },
+    ];
+    const files = [];
+    for (const job of jobs) {
+      const outputPath = `${outDir}/${job.name}`;
+      await exporter.exportVideo({
+        audioPath: state.audioPath,
+        outputPath,
+        width: job.width,
+        height: job.height,
+        fps: 24,
+        quality: 'rapida',
+        startSec: 0,
+        endSec: Math.min(2.2, state.duration || 2.2),
+      });
+      files.push(outputPath);
+    }
+    await window.desktop.writeE2EResult(resultPath, { ok: true, files });
+  } catch (err) {
+    await window.desktop.writeE2EResult(resultPath, { ok: false, error: err.message || String(err) });
+  } finally {
+    state.exporting = false;
+    await window.desktop.quitApp();
   }
 }
 

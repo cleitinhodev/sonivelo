@@ -18,7 +18,7 @@
           <img class="logo-mark" src="../assets/icon-512.png" alt="Sonivelo" />
           <div>
             <strong>Sonivelo</strong>
-            <span id="brandVersion">Versão 1.0.0</span>
+            <span id="brandVersion">Estúdio de Visualização Musical</span>
           </div>
         </div>
         <div class="top-actions">
@@ -74,7 +74,27 @@
             <label>Saturação <input type="range" min="0" max="2" step="0.01" data-bind="background.saturation" /><span data-val="background.saturation"></span></label>
             <label>Vinheta <input type="range" min="0" max="1" step="0.01" data-bind="background.vignette" /><span data-val="background.vignette"></span></label>
             <label>Zoom no beat <input type="range" min="0" max="0.3" step="0.005" data-bind="background.beatZoom" /><span data-val="background.beatZoom"></span></label>
-            <label>Tremor no beat <input type="range" min="0" max="1.5" step="0.01" data-bind="background.beatShake" /><span data-val="background.beatShake"></span></label>
+            <label>Tremor no beat <input type="range" min="0" max="1.5" step="0.01" data-bind="shake.intensity" /><span data-val="shake.intensity"></span></label>
+            <label>Faixa do tremor
+              <select data-bind="shake.band" id="shakeBand">
+                <option value="bass">Graves (Sub/Bass)</option>
+                <option value="mid">Médios</option>
+                <option value="treble">Agudos</option>
+                <option value="full">Geral</option>
+                <option value="custom">Personalizado</option>
+              </select>
+            </label>
+            <div class="custom-hz" data-custom-for="shake.band" hidden>
+              <label>Hz mínimo <input type="range" min="20" max="12000" step="10" data-bind="shake.minHz" /><span data-val="shake.minHz"></span></label>
+              <label>Hz máximo <input type="range" min="20" max="16000" step="10" data-bind="shake.maxHz" /><span data-val="shake.maxHz"></span></label>
+            </div>
+            <label>Sensibilidade do tremor <input type="range" min="0.2" max="3" step="0.05" data-bind="shake.sensitivity" /><span data-val="shake.sensitivity"></span></label>
+            <label>Limiar do tremor <input type="range" min="0" max="0.9" step="0.01" data-bind="shake.threshold" /><span data-val="shake.threshold"></span></label>
+            <label>Ataque do tremor <input type="range" min="0.05" max="1" step="0.01" data-bind="shake.attack" /><span data-val="shake.attack"></span></label>
+            <label>Release do tremor <input type="range" min="0.05" max="1" step="0.01" data-bind="shake.release" /><span data-val="shake.release"></span></label>
+            <label>Deslocamento máximo <input type="range" min="0" max="2.5" step="0.05" data-bind="shake.maxOffset" /><span data-val="shake.maxOffset"></span></label>
+            <label>Rotação do tremor <input type="range" min="0" max="1.5" step="0.01" data-bind="shake.rotation" /><span data-val="shake.rotation"></span></label>
+            <label>Velocidade do tremor <input type="range" min="0.2" max="3" step="0.05" data-bind="shake.speed" /><span data-val="shake.speed"></span></label>
             <div class="row">
               <label>Cor A <input type="color" data-bind="background.colorA" /></label>
               <label>Cor B <input type="color" data-bind="background.colorB" /></label>
@@ -112,6 +132,27 @@
             <label>Brilho <input type="range" min="0" max="2.5" step="0.05" data-bind="particles.glow" /><span data-val="particles.glow"></span></label>
             <label>Impulso no beat <input type="range" min="0" max="3" step="0.05" data-bind="particles.beatBoost" /><span data-val="particles.beatBoost"></span></label>
             <label>Cor <input type="color" data-bind="particles.color" /></label>
+            <label>Faixa das partículas
+              <select data-bind="particles.reactionBand" id="particleBand">
+                <option value="bass">Graves (Sub/Bass)</option>
+                <option value="mid">Médios</option>
+                <option value="treble">Agudos</option>
+                <option value="full">Geral</option>
+                <option value="custom">Personalizado</option>
+              </select>
+            </label>
+            <div class="custom-hz" data-custom-for="particles.reactionBand" hidden>
+              <label>Hz mínimo <input type="range" min="20" max="12000" step="10" data-bind="particles.reactionMinHz" /><span data-val="particles.reactionMinHz"></span></label>
+              <label>Hz máximo <input type="range" min="20" max="16000" step="10" data-bind="particles.reactionMaxHz" /><span data-val="particles.reactionMaxHz"></span></label>
+            </div>
+            <label>Sensibilidade <input type="range" min="0.2" max="3" step="0.05" data-bind="particles.reactionSensitivity" /><span data-val="particles.reactionSensitivity"></span></label>
+            <label>Limiar <input type="range" min="0" max="0.9" step="0.01" data-bind="particles.reactionThreshold" /><span data-val="particles.reactionThreshold"></span></label>
+            <label>Ataque <input type="range" min="0.05" max="1" step="0.01" data-bind="particles.reactionAttack" /><span data-val="particles.reactionAttack"></span></label>
+            <label>Release <input type="range" min="0.05" max="1" step="0.01" data-bind="particles.reactionRelease" /><span data-val="particles.reactionRelease"></span></label>
+            <label class="check"><input type="checkbox" data-bind="particles.reactSpeed" /> Velocidade reage</label>
+            <label class="check"><input type="checkbox" data-bind="particles.reactSize" /> Tamanho pulsa</label>
+            <label class="check"><input type="checkbox" data-bind="particles.reactSpawn" /> Rajada no beat</label>
+            <label class="check"><input type="checkbox" data-bind="particles.reactGlow" /> Brilho reage</label>
           </details>
 
           <details class="fold">
@@ -272,10 +313,10 @@
               <h3>Faixa de reação</h3>
               <label>Banda que dirige pulso, ondas e câmera
                 <select data-bind="reactionBand">
-                  <option value="bass">Graves (Bass)</option>
-                  <option value="mid">Médios (Mids)</option>
-                  <option value="treble">Agudos (Highs)</option>
-                  <option value="full">Geral (Full)</option>
+                  <option value="bass">Graves (Sub/Bass)</option>
+                  <option value="mid">Médios</option>
+                  <option value="treble">Agudos</option>
+                  <option value="full">Geral</option>
                 </select>
               </label>
             </section>
@@ -432,7 +473,7 @@
         <div class="modal-body about-body">
           <img class="about-logo" src="../assets/icon-512.png" alt="Logo do Sonivelo" />
           <strong class="about-title">Sonivelo</strong>
-          <p id="aboutVersion" class="hint">Versão 1.0.0</p>
+          <p id="aboutVersion" class="hint">Versão 1.1.0</p>
           <p>Criado por <strong>CleitinhoDEV</strong></p>
           <div class="about-links">
             <button class="ghost about-link" data-external="https://github.com/cleitinhodev/sonivelo">Projeto</button>

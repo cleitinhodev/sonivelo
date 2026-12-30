@@ -27,10 +27,10 @@ function memoryStorage(initial = {}) {
   };
 }
 
-test('package.json identifica o Sonivelo 1.0.0 de CleitinhoDEV', () => {
+test('package.json identifica o Sonivelo 1.1.0 de CleitinhoDEV', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   assert.equal(pkg.name, 'sonivelo');
-  assert.equal(pkg.version, '1.0.0');
+  assert.equal(pkg.version, '1.1.0');
   assert.equal(pkg.productName, 'Sonivelo');
   assert.equal(pkg.author, 'CleitinhoDEV');
   assert.equal(pkg.homepage, 'https://www.bugzinho.com/');
@@ -41,7 +41,7 @@ test('package.json identifica o Sonivelo 1.0.0 de CleitinhoDEV', () => {
 });
 
 test('modal Sobre expõe versão e links https oficiais', () => {
-  assert.equal(formatVersionLabel('1.0.0'), 'Versão 1.0.0');
+  assert.equal(formatVersionLabel('1.1.0'), 'Versão 1.1.0');
   assert.equal(ABOUT_LINKS.project, 'https://github.com/cleitinhodev/sonivelo');
   assert.equal(ABOUT_LINKS.site, 'https://www.bugzinho.com/');
   assert.equal(ABOUT_LINKS.donate, 'https://www.bugzinho.com/donate');

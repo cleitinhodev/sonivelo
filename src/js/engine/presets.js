@@ -62,6 +62,30 @@ export const DEFAULT_SETTINGS = {
     motion: 'float',
     trail: 0.15,
     opacity: 0.9,
+    reactionBand: 'bass',
+    reactionMinHz: 20,
+    reactionMaxHz: 150,
+    reactionSensitivity: 1,
+    reactionThreshold: 0,
+    reactionAttack: 0.5,
+    reactionRelease: 0.2,
+    reactSpeed: true,
+    reactSize: true,
+    reactSpawn: false,
+    reactGlow: true,
+  },
+  shake: {
+    band: 'bass',
+    minHz: 20,
+    maxHz: 150,
+    sensitivity: 1,
+    threshold: 0.05,
+    attack: 0.55,
+    release: 0.22,
+    intensity: 0.35,
+    maxOffset: 1,
+    rotation: 0,
+    speed: 1,
   },
   center: {
     shape: 'circle',
@@ -186,19 +210,19 @@ function deepMerge(target, patch) {
 
 export const BUILTIN_PRESETS = [
   {
-    id: 'trap-nation',
-    name: 'Trap Nation Clássico',
+    id: 'pulso-classico',
+    name: 'Pulso Clássico',
     settings: mergeSettings(DEFAULT_SETTINGS, {
       background: { colorA: '#050505', colorB: '#121212', brightness: 0.55, vignette: 0.55, beatZoom: 0.1 },
       particles: { enabled: true, count: 48, color: '#ffffff', glow: 0.6, beatBoost: 1.2, motion: 'float' },
       center: { shape: 'circle', size: 0.2, borderThickness: 5, borderColor: '#ffffff', glowColor: '#ffffff', glowRadius: 18, rotationSpeed: 0, pulseIntensity: 0.1 },
       spectrum: { style: 'circularBars', barCount: 80, thickness: 4.2, minHeight: 8, maxHeight: 132, innerRadius: 0.24, colorMode: 'solid', colorA: '#ffffff', glow: 0.7, rotationSpeed: 4, sensitivity: 1.35, mirror: 'bilateral' },
-      text: { title: 'Trap Nation', artist: 'Clássico', color: '#ffffff', vertical: 0.93 },
+      text: { title: 'Sonivelo', artist: 'Clássico', color: '#ffffff', vertical: 0.93 },
     }),
   },
   {
-    id: 'trap-multilayer',
-    name: 'Trap Nation Multi-Camada',
+    id: 'aurora-multicamada',
+    name: 'Aurora Multicamada',
     settings: mergeSettings(DEFAULT_SETTINGS, {
       background: { colorA: '#04060c', colorB: '#101624', brightness: 0.5, vignette: 0.58, beatZoom: 0.12 },
       particles: { enabled: true, count: 64, color: '#d7f6ff', glow: 0.8, shape: 'spark', motion: 'explode', trail: 0.45 },
@@ -219,23 +243,23 @@ export const BUILTIN_PRESETS = [
       },
       shockwave: { enabled: true, threshold: 0.4, speed: 1.2, thickness: 2.5, color: '#9be7ff', glow: 1.2 },
       progress: { mode: 'bottom', color: '#ffffff', thickness: 3, opacity: 0.7, showTime: true },
-      text: { title: 'Trap Nation', artist: 'Multi-Camada', color: '#ffffff', vertical: 0.93, fontId: 'impact' },
+      text: { title: 'Aurora', artist: 'Multicamada', color: '#ffffff', vertical: 0.93, fontId: 'impact' },
     }),
   },
   {
-    id: 'ncs-neon',
-    name: 'NCS Neon',
+    id: 'neon-pulse',
+    name: 'Neon Pulse',
     settings: mergeSettings(DEFAULT_SETTINGS, {
       background: { colorA: '#040816', colorB: '#1b0533', brightness: 0.62, saturation: 1.2, beatZoom: 0.12, beatShake: 0.5 },
       particles: { enabled: true, count: 90, color: '#7af7ff', glow: 1.4, beatBoost: 1.8 },
       center: { shape: 'hexagon', size: 0.21, borderThickness: 5, borderColor: '#7af7ff', glowColor: '#ff4fd8', glowRadius: 36, rotationSpeed: 12, pulseIntensity: 0.16 },
       spectrum: { style: 'circularBars', barCount: 96, thickness: 4.4, minHeight: 10, maxHeight: 148, innerRadius: 0.27, colorMode: 'gradient', colorA: '#7af7ff', colorB: '#ff4fd8', glow: 1.15, rotationSpeed: 10, sensitivity: 1.4 },
-      text: { title: 'NCS Neon', artist: 'NoCopyrightSounds', color: '#e9fbff', vertical: 0.93 },
+      text: { title: 'Neon Pulse', artist: 'Sonivelo', color: '#e9fbff', vertical: 0.93 },
     }),
   },
   {
-    id: 'ncs-shockwave',
-    name: 'NCS Shockwave',
+    id: 'onda-de-choque',
+    name: 'Onda de Choque',
     settings: mergeSettings(DEFAULT_SETTINGS, {
       background: { colorA: '#030712', colorB: '#1a0530', brightness: 0.58, beatZoom: 0.14, beatShake: 0.45 },
       particles: { enabled: true, count: 100, color: '#7af7ff', glow: 1.5, shape: 'ring', motion: 'orbit', trail: 0.35 },
@@ -257,7 +281,7 @@ export const BUILTIN_PRESETS = [
       },
       shockwave: { enabled: true, threshold: 0.36, speed: 1.45, thickness: 3.5, color: '#ff4fd8', glow: 1.4 },
       camera: { rgbSplit: 0.25, flash: 0.18, flashColor: '#7af7ff', vignettePulse: 0.35 },
-      text: { title: 'NCS Shockwave', artist: 'NoCopyrightSounds', color: '#e9fbff', vertical: 0.93 },
+      text: { title: 'Onda de Choque', artist: 'Sonivelo', color: '#e9fbff', vertical: 0.93 },
     }),
   },
   {
@@ -398,14 +422,30 @@ export const BUILTIN_PRESETS = [
   },
 ];
 
+export const LEGACY_PRESET_IDS = {
+  [['trap', 'nation'].join('-')]: 'pulso-classico',
+  [['trap', 'multi', 'layer'].join('-')]: 'aurora-multicamada',
+  [['nc', 's', 'neon'].join('-')]: 'neon-pulse',
+  [['nc', 's', 'shockwave'].join('-')]: 'onda-de-choque',
+};
+
+export function resolvePresetId(id) {
+  return LEGACY_PRESET_IDS[id] || id;
+}
+
 export function getPresetById(id) {
-  return BUILTIN_PRESETS.find((p) => p.id === id) || null;
+  const resolved = resolvePresetId(id);
+  return BUILTIN_PRESETS.find((p) => p.id === resolved) || null;
 }
 
 export function applyPreset(id, current = DEFAULT_SETTINGS) {
   const preset = getPresetById(id);
   if (!preset) return mergeSettings(DEFAULT_SETTINGS, current);
-  return mergeSettings(DEFAULT_SETTINGS, preset.settings);
+  const settings = mergeSettings(DEFAULT_SETTINGS, preset.settings);
+  if (settings.background?.beatShake != null) {
+    settings.shake.intensity = settings.background.beatShake;
+  }
+  return settings;
 }
 
 export function validateSettings(settings) {
@@ -444,6 +484,12 @@ export function parseProject(json) {
   const settings = data.settings || data;
   const checked = validateSettings(settings);
   if (!checked.ok) throw new Error(checked.errors.join(' '));
+  if (!settings.shake && settings.background && settings.background.beatShake != null) {
+    checked.settings.shake.intensity = settings.background.beatShake;
+  }
+  if (data.meta?.presetId) {
+    checked.settings.presetId = resolvePresetId(data.meta.presetId);
+  }
   return { settings: checked.settings, meta: data.meta || {} };
 }
 

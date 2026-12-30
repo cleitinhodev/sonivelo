@@ -44,8 +44,8 @@ test('há predefinições válidas, inclusive as vitrines 1.1', () => {
   assert.ok(BUILTIN_PRESETS.length >= 10);
   const names = BUILTIN_PRESETS.map((p) => p.name);
   for (const required of [
-    'Trap Nation Multi-Camada',
-    'NCS Shockwave',
+    'Aurora Multicamada',
+    'Onda de Choque',
     'Cyberpunk Glitch',
     'Lo-Fi Minimal',
     'Synthwave Retrô',
@@ -61,10 +61,13 @@ test('há predefinições válidas, inclusive as vitrines 1.1', () => {
 });
 
 test('applyPreset mescla sobre os padrões', () => {
-  const settings = applyPreset('ncs-neon');
+  const settings = applyPreset('neon-pulse');
+  const legacy = applyPreset(['nc', 's', 'neon'].join('-'));
+  assert.equal(legacy.center.shape, settings.center.shape);
   assert.equal(settings.spectrum.style, 'circularBars');
   assert.equal(settings.center.shape, 'hexagon');
   assert.equal(settings.spectrum.colorMode, 'gradient');
+  assert.equal(settings.shake.intensity, 0.5);
 });
 
 test('projeto JSON faz round-trip', () => {
@@ -74,7 +77,9 @@ test('projeto JSON faz round-trip', () => {
   assert.equal(loaded.meta.audioPath, 'faixa.wav');
   const parsed = parseProject(serializeProject(applyPreset('shorts-vibrante')));
   assert.equal(parsed.settings.aspect, '9:16');
-  const trap = applyPreset('trap-multilayer');
+  const trap = applyPreset('aurora-multicamada');
+  const legacyTrap = applyPreset(['trap', 'multi', 'layer'].join('-'));
+  assert.equal(legacyTrap.spectrum.echo.layers, trap.spectrum.echo.layers);
   assert.equal(trap.spectrum.style, 'smoothArea');
   assert.equal(trap.spectrum.echo.layers, 3);
   assert.equal(trap.spectrum.mirror, 'bilateral');

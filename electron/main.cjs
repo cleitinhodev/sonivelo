@@ -22,7 +22,7 @@ function readAppInfo() {
   const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
   return {
     name: pkg.productName || pkg.name || 'Sonivelo',
-    version: pkg.version || '1.0.0',
+    version: pkg.version || '1.1.0',
     author: pkg.author || 'CleitinhoDEV',
     homepage: pkg.homepage || 'https://www.bugzinho.com/',
   };
@@ -59,6 +59,8 @@ function createWindow() {
   if (process.argv.includes('--demo')) query.demo = '1';
   if (process.argv.includes('--e2e-export')) query.e2e = '1';
   if (process.argv.includes('--capture')) query.capture = '1';
+  if (process.argv.includes('--render-check')) query.renderCheck = '1';
+  if (process.argv.includes('--export-samples')) query.exportSamples = '1';
   const outDirArg = process.argv.find((a) => a.startsWith('--out-dir='));
   if (outDirArg) query.outDir = outDirArg.slice('--out-dir='.length);
 

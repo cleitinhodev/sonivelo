@@ -5,12 +5,12 @@
 <h1 align="center">Sonivelo</h1>
 
 <p align="center">
-  Visualizador de áudio e música para desktop, no estilo NCS / Trap Nation.<br />
+  Estúdio de visualização musical para YouTube e Shorts.<br />
   Criado por <strong>CleitinhoDEV</strong>
 </p>
 
 <p align="center">
-  <img alt="Versão 1.0.0" src="https://img.shields.io/badge/vers%C3%A3o-1.0.0-8B2BFF" />
+  <img alt="Versão 1.1.0" src="https://img.shields.io/badge/vers%C3%A3o-1.1.0-8B2BFF" />
   <img alt="Electron" src="https://img.shields.io/badge/Electron-33-5B5BFF" />
   <img alt="Windows" src="https://img.shields.io/badge/Windows-x64-22C8FF" />
   <img alt="Linux" src="https://img.shields.io/badge/Linux-x64-22C8FF" />
@@ -34,6 +34,11 @@
   <img src="docs/screenshots/sonivelo-sobre.png" alt="Sobre o Sonivelo" width="480" />
 </p>
 
+<p align="center">
+  <img src="docs/screenshots/sonivelo-particulas.png" alt="Controles de reação das partículas" width="480" />
+  <img src="docs/screenshots/sonivelo-tremor.png" alt="Controles de reação do tremor" width="480" />
+</p>
+
 ## Sobre
 
 O **Sonivelo** é um aplicativo desktop em Electron para montar vídeos musicais com espectro reativo, elemento central, texto, marca d'água e exportação MP4. O preview ao vivo usa a Web Audio API; a exportação analisa o áudio quadro a quadro e envia os frames ao FFmpeg embutido.
@@ -49,6 +54,8 @@ Repositório oficial: [https://github.com/cleitinhodev/sonivelo](https://github.
 - Elemento central com máscaras: círculo, quadrado arredondado, hexágono, losango, estrela e livre
 - Estilos de espectro, espelhamento, camadas de eco, pontas flutuantes e ondas de choque
 - Faixa de reação, efeitos de câmera, barra de progresso e timer
+- Partículas e tremor com faixa de frequência própria, inclusive modo personalizado em Hz, sensibilidade, limiar, ataque e release
+- Exportação com partículas e efeitos proporcionais à resolução, e tremor que não revela as bordas do quadro
 - Texto com fontes integradas ou arquivo `.ttf` / `.otf` / `.woff2`
 - Marca d'água PNG/WEBP
 - Predefinições de vitrine e projetos JSON compatíveis com versões anteriores
@@ -138,5 +145,12 @@ npm run test:e2e
 ## Créditos
 
 **Sonivelo** foi criado por **CleitinhoDEV**.
+
+## Novidades da versão 1.1.0
+
+- Partículas e demais efeitos passam a acompanhar a resolução de exportação, inclusive 1920×1080 e 1080×1920.
+- O tremor do beat não deixa mais as bordas ou a vinheta vazarem.
+- Partículas e tremor ganharam reação por faixa de frequência, com modo personalizado.
+- As predefinições usam nomes originais do Sonivelo.
 
 Licença MIT.
