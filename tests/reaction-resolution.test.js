@@ -1,15 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { ParticleField } from '../src/js/engine/particles.js';
 import { DEFAULT_SETTINGS, mergeSettings, parseProject } from '../src/js/engine/presets.js';
 import { followEnvelope, shapedReaction } from '../src/js/engine/reaction.js';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const root = path.join(__dirname, '..');
 
 function quadrantCounts(particles, width, height) {
   const counts = [0, 0, 0, 0];
@@ -79,39 +72,4 @@ test('projeto 1.0 preserva o tremor antigo e ganha os controles novos', () => {
   assert.equal(loaded.settings.shake.band, 'bass');
   const merged = mergeSettings(DEFAULT_SETTINGS, { particles: { count: 12 } });
   assert.equal(merged.particles.reactSpeed, true);
-});
-
-test('renderização confirma partículas em todos os quadrantes e cantos sem vazamento no tremor', async () => {
-  const outDir = path.join(root, 'tests', 'output', 'render-check');
-  fs.mkdirSync(outDir, { recursive: true });
-  const resultPath = path.join(outDir, 'render-check.json');
-  if (fs.existsSync(resultPath)) fs.unlinkSync(resultPath);
-  const electronBin = path.join(root, 'node_modules', '.bin', process.platform === 'win32' ? 'electron.cmd' : 'electron');
-  const child = spawn(electronBin, ['.', '--render-check', `--out-dir=${outDir}`, '--no-sandbox'], {
-    cwd: root,
-    stdio: 'ignore',
-  });
-  const started = Date.now();
-  const result = await new Promise((resolve, reject) => {
-    const timer = setInterval(() => {
-      if (fs.existsSync(resultPath)) {
-        clearInterval(timer);
-        resolve(JSON.parse(fs.readFileSync(resultPath, 'utf8')));
-      } else if (Date.now() - started > 60000) {
-        clearInterval(timer);
-        child.kill('SIGKILL');
-        reject(new Error('render-check excedeu o tempo limite'));
-      }
-    }, 200);
-    child.on('exit', (code) => {
-      if (!fs.existsSync(resultPath)) {
-        clearInterval(timer);
-        reject(new Error(`render-check encerrou com código ${code}`));
-      }
-    });
-  });
-  assert.equal(result.ok, true, result.error || 'render-check falhou');
-  assert.ok(result.minCorner >= 90);
-  assert.ok(result.maxVignetteCorner <= 120);
-  assert.equal(result.coverage.length, 5);
 });

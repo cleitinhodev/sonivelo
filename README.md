@@ -123,9 +123,9 @@ npm test
 npm run test:e2e
 ```
 
-`npm test` cobre FFT, formas, predefinições, ícones, About, tema neon, resolução do FFmpeg e o pipeline de exportação.
+`npm test` cobre FFT, formas, predefinições, ícones, About, tema neon, resolução do FFmpeg, partículas em qualquer resolução e o pipeline de exportação, sem abrir a janela do Electron.
 
-`npm run test:e2e` abre o Electron, exporta clipes 16:9 e 9:16 e confere codec, resolução e duração com `ffprobe`.
+`npm run test:e2e` abre o Electron, confere partículas e cantos do tremor no canvas e exporta clipes 16:9 e 9:16.
 
 ## Estrutura do projeto
 

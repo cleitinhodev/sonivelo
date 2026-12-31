@@ -1,12 +1,14 @@
 import fs from 'fs';
 import path from 'path';
 import { spawn, spawnSync } from 'child_process';
+import { createRequire } from 'module';
 import { fileURLToPath } from 'url';
 
+const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, '..');
 const outDir = path.join(root, 'tests', 'output', 'e2e');
-const electronBin = path.join(root, 'node_modules', '.bin', process.platform === 'win32' ? 'electron.cmd' : 'electron');
+const electronBin = require('electron');
 
 fs.mkdirSync(outDir, { recursive: true });
 const gen = spawnSync(process.execPath, [path.join(root, 'scripts', 'generate-fixtures.js')], { stdio: 'inherit' });
